@@ -1,0 +1,2 @@
+# the same files on Windows and in CodeBuild, so both build the same code
+* text=auto eol=lf

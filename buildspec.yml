@@ -1,0 +1,47 @@
+# What CodeBuild does after a push to main. The project itself is in pipeline/main.tf.
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+    TERRAFORM_VERSION: '1.12.2'
+    TF_IN_AUTOMATION: 'true'
+    TF_INPUT: 'false'
+    TF_CLI_ARGS: '-no-color'
+    TF_VAR_aws_profile: ''
+  parameter-store:
+    TF_VAR_account_id: /aung-assistant/account-id
+    TF_VAR_notify_email: /aung-assistant/notify-email
+
+phases:
+  install:
+    on-failure: ABORT
+    runtime-versions:
+      nodejs: 24
+    commands:
+      # Terraform, checked against HashiCorp's published checksum
+      - file="terraform_${TERRAFORM_VERSION}_linux_arm64.zip"
+      - curl -fsSLO "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/${file}"
+      - curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS" | grep " ${file}$" | sha256sum -c -
+      - unzip -oq "$file" terraform -d /usr/local/bin && rm "$file"
+      # packages may not run scripts of their own while installing
+      - npm ci --ignore-scripts --no-audit --no-fund
+
+  pre_build:
+    on-failure: ABORT
+    commands:
+      - npm run typecheck
+      - npm test
+      - npm run build
+      - cd infra
+      - terraform init -backend-config="bucket=${STATE_BUCKET}" -backend-config="region=${AWS_REGION}"
+      - terraform validate
+      - terraform test
+
+  build:
+    on-failure: ABORT
+    commands:
+      - terraform plan -lock-timeout=15m -out=deploy.tfplan
+      - terraform show -json deploy.tfplan | node ../scripts/check-plan.mjs
+      - terraform apply -lock-timeout=15m deploy.tfplan
+      - terraform output -json releases | node ../scripts/release.mjs

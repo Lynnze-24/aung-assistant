@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (which stays out of Git) and fill in.
+
+# from: aws sts get-caller-identity
+account_id = "000000000000"
+
+# visitors' messages and spending alerts go here
+notify_email = "you@example.com"
+
+# from: gh api repos/OWNER/NAME/actions/oidc/customization/sub --jq .sub_claim_prefix
+github_repository = "OWNER/NAME"
+github_subject    = "repo:OWNER@123/NAME@456"

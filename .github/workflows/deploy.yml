@@ -1,0 +1,42 @@
+# A push to main starts CodeBuild in AWS and waits for its result. CodeBuild does the work: see buildspec.yml.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: [README.md]
+
+# one deploy at a time, in order
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # signs in to AWS for this run only
+
+jobs:
+  deploy:
+    # off until the pipeline exists, and in copies of this repository
+    if: vars.AWS_REGION != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      # the log stays in CodeBuild, because it shows account details
+      - name: Build and deploy with CodeBuild and CodeDeploy
+        run: |
+          id=$(aws codebuild start-build --project-name aung-assistant --source-version "$GITHUB_SHA" --query build.id --output text)
+          last=''
+          while :; do
+            read -r status phase < <(aws codebuild batch-get-builds --ids "$id" --query 'builds[0].[buildStatus,currentPhase]' --output text)
+            if [ "$phase" != "$last" ]; then echo "$phase"; last=$phase; fi
+            [ "$status" = IN_PROGRESS ] || break
+            sleep 15
+          done
+          echo "$status"
+          [ "$status" = SUCCEEDED ]

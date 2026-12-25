@@ -1,0 +1,33 @@
+{
+  "name": "aung-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Voice and text assistant about Aung Htet Linn and Astrid: Amazon Connect, Lex V2, Lambda, Amazon Bedrock, Terraform",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "copy-widget": "node scripts/copy-widget.mjs",
+    "mock": "node --import tsx scripts/mock-api.ts",
+    "ask": "node --import tsx scripts/ask.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1197.0",
+    "@aws-sdk/client-connect": "^3.1197.0",
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
+    "@aws-sdk/client-lambda": "^3.1197.0",
+    "@aws-sdk/client-lex-runtime-v2": "^3.1197.0",
+    "@aws-sdk/client-sns": "^3.1197.0",
+    "@aws-sdk/lib-dynamodb": "^3.1197.0",
+    "amazon-chime-sdk-js": "^3.33.0"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-codedeploy": "^3.1197.0",
+    "@types/aws-lambda": "^8.10.166",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

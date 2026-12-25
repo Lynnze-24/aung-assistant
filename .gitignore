@@ -1,0 +1,14 @@
+node_modules/
+dist/
+
+# Terraform: state and settings hold account details, so they stay out of this public repository
+.terraform/
+.build/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*_override.tf
+
+# private notes about the AWS account
+*.local.md

@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (which stays out of Git) and fill in.
+
+# from: aws sts get-caller-identity --profile aung-assistant
+account_id = "000000000000"
+
+# visitors' messages and spending alerts go here
+notify_email = "you@example.com"
+
+# phone_number_country = "US"
