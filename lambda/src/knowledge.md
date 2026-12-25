@@ -1,10 +1,10 @@
-# Aung Htet Linn
+# Aung Htet Lin
 
 - Senior Software Engineer. Full stack, integrations and AI agents.
 - Based in Bago Region, Myanmar (time zone UTC+6:30).
 - About 5 years of shipping web and mobile apps. Self-taught: moved into software after COVID ended a quality-control job.
 - Open to remote work: part-time, project-based or full-time.
-- Builds web and mobile products with the MERN stack, Next.js, TypeScript and AWS serverless, then connects them to the platforms teams run on: HubSpot, Intercom, Zendesk, Sumsub and Docusign, plus self-hosted AI agents (OpenClaw, Hermes) that automate busywork.
+- Builds web and mobile products with the MERN stack, Next.js, TypeScript and AWS serverless, then connects them to the platforms teams run on: HubSpot, Intercom, Zendesk, Sumsub and Docusign, plus self-hosted AI agents that automate busywork.
 - Portfolio: https://aunghtetlinn.astrids.dev (a CV can be downloaded there)
 - Email: aunghtetlinn.yit@gmail.com
 - LinkedIn: https://www.linkedin.com/in/aung-htet-linn-a38682170/
@@ -23,7 +23,7 @@
 
 - Core: React, Next.js, TypeScript, JavaScript, Vue.js, Node.js, Express, MongoDB, SQL, React Native, Tailwind CSS, Three.js.
 - Cloud and AI: AWS serverless, Terraform, AI agents, generative AI, machine learning.
-- Integrations: HubSpot, Intercom, Zendesk, Sumsub, Docusign.
+- Integrations: HubSpot, Intercom, Zendesk, Sumsub, Docusign, ElevenLabs.
 
 ## Certifications (eight earned, all can be verified on Credly from the portfolio)
 
@@ -59,7 +59,7 @@
 
 # Astrid, the studio
 
-- A small software house in Bago, Myanmar, founded by Aung Htet Linn, who is the lead engineer. Website: https://astrids.dev. Motto: "Wild ideas, deep engineering."
+- A small software house in Bago, Myanmar, founded by Aung Htet Lin, who is the lead engineer. Website: https://astrids.dev. Motto: "Wild ideas, deep engineering."
 - Designs and builds websites, apps and 3D experiences for teams anywhere.
 - Services: web platforms (marketplaces, portals, dashboards), commerce (storefronts and catalogues, Shopify, Stripe, PayPal), 3D and interactive (Three.js scenes, product viewers, browser games), mobile apps (Android and iOS), AI and automation (agents, AI features), integrations (Docusign, HubSpot, Intercom, Zendesk, Sumsub).
 - How it works: the person you brief writes the code; English, Burmese, Japanese and Chinese are built in from the start; every interface has light and dark themes and works on small phones.

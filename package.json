@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Voice and text assistant about Aung Htet Linn and Astrid: Amazon Connect, Lex V2, Lambda, Amazon Bedrock, Terraform",
+  "description": "Voice and text assistant about Aung Htet Lin and Astrid: Amazon Connect, Lex V2, Lambda, Amazon Bedrock, Terraform",
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",

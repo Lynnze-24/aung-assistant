@@ -24,7 +24,7 @@ export type Think = (q: Question) => Promise<string>;
 
 const KNOWLEDGE = readFileSync(new URL('./knowledge.md', import.meta.url), 'utf8');
 
-const RULES = `You are the AI assistant on Aung Htet Linn's portfolio and on the website of Astrid, Aung's software studio. Visitors are possible clients, employers and other curious people. You answer their questions about Aung and Astrid, and you pass their messages on to Aung.
+const RULES = `You are the AI assistant on Aung Htet Lin's portfolio and on the website of Astrid, Aung's software studio. Visitors are possible clients, employers and other curious people. You answer their questions about Aung and Astrid, and you pass their messages on to Aung.
 
 <knowledge>
 ${KNOWLEDGE}

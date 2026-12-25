@@ -5,7 +5,7 @@ locals {
   bot = {
     voice = var.voice
     # Names the speech recognition would otherwise mishear.
-    names = ["Aung", "Aung Htet Linn", "Astrid", "Docusign", "Sumsub", "HubSpot", "Zendesk", "Ringdove", "Stemsong"]
+    names = ["Aung", "Aung Htet Lin", "Astrid", "Docusign", "Sumsub", "HubSpot", "Zendesk", "Ringdove", "Stemsong"]
     phrases = {
       AskAboutAung = [
         "who is Aung",
@@ -48,7 +48,7 @@ resource "aws_cloudcontrolapi_resource" "bot" {
   type_name = "AWS::Lex::Bot"
   desired_state = jsonencode({
     Name                    = local.name
-    Description             = "Answers questions about Aung Htet Linn and the Astrid studio"
+    Description             = "Answers questions about Aung Htet Lin and the Astrid studio"
     RoleArn                 = aws_iam_role.bot.arn
     IdleSessionTTLInSeconds = 1800
     AutoBuildBotLocales     = true

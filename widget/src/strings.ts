@@ -35,7 +35,7 @@ export const strings: Record<Lang, Strings> = {
   en: {
     open: 'Ask a question',
     title: 'AI assistant',
-    about: 'About Aung Htet Linn and Astrid',
+    about: 'About Aung Htet Lin and Astrid',
     close: 'Close',
     hello: {
       portfolio: 'Hi! Ask me about Aung’s work and skills, or leave a message for Aung.',
@@ -73,7 +73,7 @@ export const strings: Record<Lang, Strings> = {
   my: {
     open: 'မေးမြန်းရန်',
     title: 'AI လက်ထောက်',
-    about: 'Aung Htet Linn နဲ့ Astrid အကြောင်း',
+    about: 'Aung Htet Lin နဲ့ Astrid အကြောင်း',
     close: 'ပိတ်ရန်',
     hello: {
       portfolio: 'မင်္ဂလာပါ။ Aung ရဲ့ အလုပ်နဲ့ ကျွမ်းကျင်မှုတွေအကြောင်း မေးနိုင်သလို စာလည်း ချန်ထားနိုင်ပါတယ်။',
@@ -111,7 +111,7 @@ export const strings: Record<Lang, Strings> = {
   ja: {
     open: '質問する',
     title: 'AI アシスタント',
-    about: 'Aung Htet Linn と Astrid について',
+    about: 'Aung Htet Lin と Astrid について',
     close: '閉じる',
     hello: {
       portfolio: 'こんにちは。Aung の仕事やスキルについてお尋ねください。伝言も承ります。',
@@ -149,7 +149,7 @@ export const strings: Record<Lang, Strings> = {
   zh: {
     open: '提问',
     title: 'AI 助手',
-    about: '关于 Aung Htet Linn 和 Astrid',
+    about: '关于 Aung Htet Lin 和 Astrid',
     close: '关闭',
     hello: {
       portfolio: '你好！可以问我 Aung 的工作和技能，也可以给 Aung 留言。',
