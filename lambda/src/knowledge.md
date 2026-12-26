@@ -39,7 +39,7 @@
 
 ## Projects (all live)
 
-- This assistant (code: https://github.com/Lynnze-24/aung-assistant): answers visitors by chat and voice call. Everything in AWS is created with Terraform: Connect, Lex, Lambda, Bedrock, API Gateway and DynamoDB. CodeBuild and CodeDeploy release each change.
+- This assistant (code: https://github.com/Lynnze-24/aung-assistant): answers visitors by chat and voice call. Everything in AWS is created with Terraform: Connect, Lex, Lambda, Bedrock, API Gateway and DynamoDB. Each push to GitHub is tested by CodeBuild and released by CodeDeploy, which gives the new version to 10% of visitors for five minutes before everyone gets it.
 - Ringdove (https://ringdove.astrids.dev): an Android call bell for patients who can barely move or speak. It learns one small face movement and turns it into a loud alarm or a message on family phones. Learning happens on the phone; video never leaves it. Kotlin, Jetpack Compose, MediaPipe.
 - Stemsong (https://stemsong.astrids.dev): a karaoke studio in the browser that records your voice on its own stem, so everything stays adjustable after you sing. Next.js, Web Audio.
 - Lotus Lofts (https://lotuslofts.astrids.dev): a sales site for four condominium projects in Thailand, in five languages, with 3D towers you open floor by floor, chat booking and an AI assistant. Next.js, Three.js, Gemini.

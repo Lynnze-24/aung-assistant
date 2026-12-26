@@ -12,6 +12,7 @@ locals {
         "tell me about Aung",
         "what does Astrid do",
         "how much does a website cost",
+        "how was this assistant built",
         "I want to leave a message",
         "is Aung available for work",
       ]
