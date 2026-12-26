@@ -13,13 +13,12 @@ const PIPELINE_MAY = {
   'aws_apigatewayv2_integration.api': ['update'],
   'aws_apigatewayv2_route.this': ['create', 'update', 'delete'],
   'aws_apigatewayv2_stage.live': ['update'],
-  'aws_cloudcontrolapi_resource.bot': ['update'],
   'aws_cloudcontrolapi_resource.bot_alias': ['update'],
   'aws_cloudcontrolapi_resource.bot_version': ['create', 'delete'],
   'aws_connect_contact_flow.this': ['update'],
   'aws_lambda_function.agent': ['update'],
   'aws_lambda_function.api': ['update'],
-  'terraform_data.bot': ['update'],
+  'terraform_data.bot': ['create', 'delete'],
 };
 
 export function problems(plan) {

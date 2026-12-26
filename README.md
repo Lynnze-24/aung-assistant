@@ -96,7 +96,7 @@ cd infra && terraform init -backend=false && terraform test
 
 ## Put it in your own AWS account
 
-You need Node.js 24, Terraform 1.10 or newer, the AWS command line and the GitHub command line. Copy the repository,
+You need Node.js 24, Terraform 1.11 or newer, the AWS command line and the GitHub command line. Copy the repository,
 write your own [knowledge.md](lambda/src/knowledge.md), and change the websites in `allowed_origins` and the limits in
 [infra/variables.tf](infra/variables.tf).
 
@@ -107,14 +107,19 @@ them in. If your AWS sign-in isn't called `aung-assistant`, add `aws_profile = "
 cd pipeline && terraform init && terraform apply
 ```
 
-**2. The assistant.** The first time is by hand. The bucket's name is what step 1 printed as `state_bucket`.
+**2. The assistant.** The first time is by hand. The second command hands the sign-in to Terraform's
+storage and the scripts, and the bucket's name is what step 1 printed as `state_bucket`.
 
 ```bash
 npm ci && npm run build
 ```
 
 ```bash
-cd infra && terraform init -backend-config="bucket=BUCKET" -backend-config="region=ap-southeast-1" -backend-config="profile=aung-assistant"
+eval "$(aws configure export-credentials --profile aung-assistant --format env)" && export AWS_REGION=ap-southeast-1
+```
+
+```bash
+cd infra && terraform init -backend-config="bucket=BUCKET" -backend-config="region=ap-southeast-1"
 ```
 
 ```bash
@@ -142,7 +147,7 @@ the `api_url` that Terraform printed.
 Plan and apply them by hand, as in step 2. If a function changed too, move visitors to its new version:
 
 ```bash
-terraform output -json releases | AWS_PROFILE=aung-assistant AWS_REGION=ap-southeast-1 node ../scripts/release.mjs
+terraform output -json releases | node ../scripts/release.mjs
 ```
 
 ## Costs and the safety stop
@@ -165,7 +170,8 @@ single day small. The stop stays on until `terraform apply` is run by hand.
 ## Good to know
 
 - The AWS provider has no type for a Lex bot alias, and the AWSCC provider fails on Lex bots, because AWS never returns
-  their languages. The bot is therefore written as `aws_cloudcontrolapi_resource`.
+  their languages. The bot is therefore written as `aws_cloudcontrolapi_resource`, and changed by
+  [update-bot.mjs](scripts/update-bot.mjs), because AWS takes languages and phrases only as a whole.
 - Lex stops hearing a caller after perfect silence, for example from a muted microphone, so the call button always adds
   a very faint hiss.
 - A phone number is one line away: `phone_number_country = "US"` in `infra/terraform.tfvars`.

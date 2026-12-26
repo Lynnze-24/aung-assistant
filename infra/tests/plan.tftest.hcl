@@ -2,6 +2,10 @@
 #   terraform test
 
 mock_provider "aws" {
+  # Every run below only plans, so the script that changes the real bot never runs. The pretend values stand in for
+  # what AWS would answer.
+  override_during = plan
+
   mock_data "aws_caller_identity" {
     defaults = { account_id = "111122223333" }
   }
@@ -35,6 +39,12 @@ mock_provider "aws" {
       arn = "arn:aws:connect:ap-southeast-1:111122223333:instance/11111111-2222-3333-4444-555555555555"
     }
   }
+  mock_resource "aws_connect_contact_flow" {
+    defaults = {
+      arn             = "arn:aws:connect:ap-southeast-1:111122223333:instance/11111111-2222-3333-4444-555555555555/contact-flow/66666666-7777-8888-9999-000000000000"
+      contact_flow_id = "66666666-7777-8888-9999-000000000000"
+    }
+  }
   mock_resource "aws_connect_phone_number" {
     defaults = { phone_number = "+15550100" }
   }
@@ -59,6 +69,8 @@ variables {
 }
 
 run "without_a_phone_number" {
+  command = plan
+
   assert {
     condition     = length(aws_connect_phone_number.this) == 0 && length(aws_connect_contact_flow.this) == 1
     error_message = "No number should be claimed unless a country is set."
@@ -148,6 +160,8 @@ run "without_a_phone_number" {
 }
 
 run "with_a_phone_number" {
+  command = plan
+
   variables {
     phone_number_country = "US"
   }

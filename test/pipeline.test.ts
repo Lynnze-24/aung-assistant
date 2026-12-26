@@ -10,6 +10,7 @@ const change = (address: string, actions: string[], before: object = {}) => ({ a
 test('the pipeline may ship code, a new bot version and the call flow', () => {
   const resource_changes = [
     change('aws_lambda_function.agent', ['update'], { reserved_concurrent_executions: -1 }),
+    change('terraform_data.bot', ['create', 'delete']),
     change('aws_cloudcontrolapi_resource.bot_version', ['create', 'delete']),
     change('aws_connect_contact_flow.this["browser"]', ['update']),
     change('aws_iam_role.function["api"]', ['no-op']),
@@ -26,6 +27,7 @@ test('it may not touch permissions, budgets, data or the safety stop, or delete 
     change('aws_lambda_function.stop', ['update']),
     change('aws_lambda_function.api', ['delete', 'create']),
     change('aws_lambda_function.new', ['create']),
+    change('aws_cloudcontrolapi_resource.bot', ['delete', 'create']),
   ];
   assert.equal(problems({ resource_changes: refused }).length, refused.length);
 });

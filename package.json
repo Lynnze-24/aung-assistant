@@ -23,6 +23,7 @@
     "amazon-chime-sdk-js": "^3.33.0"
   },
   "devDependencies": {
+    "@aws-sdk/client-cloudcontrol": "^3.1197.0",
     "@aws-sdk/client-codedeploy": "^3.1197.0",
     "@types/aws-lambda": "^8.10.166",
     "@types/node": "^22.20.8",

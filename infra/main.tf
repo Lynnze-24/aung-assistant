@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.10"
+  required_version = ">= 1.11"
 
   # the bucket comes from ../pipeline; its name is given to `terraform init`, see the README
   backend "s3" {

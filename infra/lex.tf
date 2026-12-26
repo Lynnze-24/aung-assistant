@@ -44,9 +44,8 @@ resource "aws_iam_role_policy" "bot" {
 
 # Four items here and in connect.tf are written as aws_cloudcontrolapi_resource. The aws provider has no type of its
 # own for a bot alias, and the awscc provider fails on bots, because AWS never returns their languages and phrases.
-resource "aws_cloudcontrolapi_resource" "bot" {
-  type_name = "AWS::Lex::Bot"
-  desired_state = jsonencode({
+locals {
+  bot_definition = {
     Name                    = local.name
     Description             = "Answers questions about Aung Htet Lin and the Astrid studio"
     RoleArn                 = aws_iam_role.bot.arn
@@ -75,16 +74,40 @@ resource "aws_cloudcontrolapi_resource" "bot" {
         }],
       )
     }]
-  })
+  }
+}
+
+resource "aws_cloudcontrolapi_resource" "bot" {
+  type_name     = "AWS::Lex::Bot"
+  desired_state = jsonencode(local.bot_definition)
 
   depends_on = [aws_iam_role_policy.bot]
+
+  lifecycle {
+    ignore_changes = [desired_state] # changed below instead
+  }
+}
+
+# Terraform can create the bot, but AWS refuses the way the provider sends changes to it. This sends them, and runs
+# again whenever the definition changes.
+resource "terraform_data" "bot" {
+  triggers_replace = sha256(jsonencode(local.bot_definition))
+
+  provisioner "local-exec" {
+    command = "node ${path.module}/../scripts/update-bot.mjs"
+    environment = merge(
+      {
+        AWS_REGION = var.region
+        BOT_ID     = aws_cloudcontrolapi_resource.bot.id
+        BOT        = jsonencode(local.bot_definition)
+      },
+      # by name, or the script could pick another sign-in on this computer
+      var.aws_profile == "" ? {} : { AWS_PROFILE = var.aws_profile },
+    )
+  }
 }
 
 # A version is a frozen copy of the bot. A change to the bot above makes a new one.
-resource "terraform_data" "bot" {
-  input = sha256(jsonencode(local.bot))
-}
-
 resource "aws_cloudcontrolapi_resource" "bot_version" {
   type_name = "AWS::Lex::BotVersion"
   desired_state = jsonencode({
