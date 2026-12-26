@@ -1,8 +1,9 @@
-# Aung's assistant
+# Personal Assistant
 
 A chat and voice assistant for my portfolio, [aunghtetlinn.astrids.dev](https://aunghtetlinn.astrids.dev), and my
-studio, [astrids.dev](https://astrids.dev). Visitors ask about me, the studio, the work and the prices, or leave a
-message, which arrives by email. Everything in AWS is created by Terraform.
+studio, [astrids.dev](https://astrids.dev). It is live on both. On the portfolio it answers only about me, on Astrid only about
+the studio, its work and its prices. Visitors can also leave a message, which arrives by email. Everything in AWS is
+created by Terraform.
 
 - **Chat** answers in the visitor's language.
 - **Calls** run in the browser, through the microphone. No phone and no app is needed.
@@ -41,7 +42,8 @@ flowchart LR
 | S3, Systems Manager Parameter Store | Terraform's state, and the settings that don't belong in a public repository |
 | IAM | A separate, narrow role for each part |
 
-What the assistant knows is in [lambda/src/knowledge.md](lambda/src/knowledge.md). How it behaves is in
+What the assistant knows is in [portfolio.md](lambda/src/knowledge/portfolio.md) and
+[astrid.md](lambda/src/knowledge/astrid.md). Each website is given only its own file. How the assistant behaves is in
 [lambda/src/brain.ts](lambda/src/brain.ts).
 
 ## How it is deployed
@@ -97,7 +99,7 @@ cd infra && terraform init -backend=false && terraform test
 ## Put it in your own AWS account
 
 You need Node.js 24, Terraform 1.11 or newer, the AWS command line and the GitHub command line. Copy the repository,
-write your own [knowledge.md](lambda/src/knowledge.md), and change the websites in `allowed_origins` and the limits in
+write your own files in [lambda/src/knowledge](lambda/src/knowledge), and change the websites in `allowed_origins` and the limits in
 [infra/variables.tf](infra/variables.tf).
 
 **1. The pipeline.** Copy `terraform.tfvars.example` to `terraform.tfvars` in both `pipeline/` and `infra/`, and fill

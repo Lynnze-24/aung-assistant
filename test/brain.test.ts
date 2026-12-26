@@ -80,10 +80,22 @@ test('asks the chosen model with the facts, the history and the question', async
   assert.deepEqual(body.inferenceConfig, { maxTokens: 8192 });
 });
 
+test('each website is told only its own facts', async () => {
+  replies = [text('ok'), text('ok')];
+  await think(q({ site: 'portfolio' }));
+  await think(q({ site: 'astrid' }));
+  const [aung, studio] = requests.map((r) => r.body.system[0].text as string);
+  assert.match(aung, /Work history[\s\S]*Certifications/);
+  assert.doesNotMatch(aung, /MMK|kyat|lakh|Studio hours/);
+  assert.match(studio, /lakh MMK[\s\S]*US dollars/);
+  assert.doesNotMatch(studio, /Work history|Keesong|Viabells|DKM|Machine Learning Engineer|aunghtetlinn\.yit|linkedin/i);
+  assert.deepEqual(requests.map((r) => /to (Aung|the studio)\./.exec(r.body.toolConfig.tools[0].toolSpec.description)?.[1]), ['Aung', 'the studio']);
+});
+
 test("passes a visitor's message on and tells the model it was sent", async () => {
   const input = { name: ' Mya ', contact: 'mya@example.com', message: 'A shop website' };
   const thought = { reasoningContent: { redactedContent: 'dGhpbmtpbmc=' } };
-  replies = [{ content: [thought, { toolUse: { toolUseId: 't1', name: 'send_message_to_aung', input } }], stopReason: 'tool_use' }, text('Sent!')];
+  replies = [{ content: [thought, { toolUse: { toolUseId: 't1', name: 'send_message', input } }], stopReason: 'tool_use' }, text('Sent!')];
   const sent: Lead[] = [];
   assert.equal(await think(q({ sendLead: async (l) => void sent.push(l) })), 'Sent!');
   assert.deepEqual(sent, [{ ...input, name: 'Mya' }]);
@@ -103,7 +115,7 @@ test('on a call the backup answers at once when the model is busy, without its t
   const input = { name: 'Mya', contact: 'mya@example.com', message: 'A shop website' };
   const thought = { reasoningContent: { redactedContent: 'dGhpbmtpbmc=' } };
   replies = [
-    { content: [thought, { toolUse: { toolUseId: 't1', name: 'send_message_to_aung', input } }], stopReason: 'tool_use' },
+    { content: [thought, { toolUse: { toolUseId: 't1', name: 'send_message', input } }], stopReason: 'tool_use' },
     'busy',
     text('<thinking>It was sent.</thinking>\n\nSent!'),
   ];
@@ -120,7 +132,7 @@ test('on a call the backup answers at once when the model is busy, without its t
 
 test('an incomplete message is not sent, and the model is told', async () => {
   replies = [
-    { content: [{ toolUse: { toolUseId: 't1', name: 'send_message_to_aung', input: { name: 'Mya', message: 'hi' } } }], stopReason: 'tool_use' },
+    { content: [{ toolUse: { toolUseId: 't1', name: 'send_message', input: { name: 'Mya', message: 'hi' } } }], stopReason: 'tool_use' },
     text('How can Aung reach you?'),
   ];
   let sent = 0;
@@ -130,7 +142,7 @@ test('an incomplete message is not sent, and the model is told', async () => {
 });
 
 test('a model that keeps calling the tool is stopped', async () => {
-  const again = { content: [{ toolUse: { toolUseId: 't1', name: 'send_message_to_aung', input: {} } }], stopReason: 'tool_use' };
+  const again = { content: [{ toolUse: { toolUseId: 't1', name: 'send_message', input: {} } }], stopReason: 'tool_use' };
   replies = [again, again, again, again];
   await assert.rejects(think(q()), /empty reply/);
   assert.equal(requests.length, 3);
@@ -138,7 +150,9 @@ test('a model that keeps calling the tool is stopped', async () => {
 
 test('a filtered answer becomes a polite sentence; an empty answer is an error', async () => {
   replies = [{ content: [], stopReason: 'content_filtered' }];
-  assert.match(await think(q()), /can't help with that one/);
+  assert.match(await think(q()), /can't help with that one.*Aung's work/);
+  replies = [{ content: [], stopReason: 'content_filtered' }];
+  assert.match(await think(q({ site: 'astrid' })), /Astrid studio/);
   replies = [{ content: [], stopReason: 'max_tokens' }];
   await assert.rejects(think(q()), /empty reply/);
 });
@@ -158,6 +172,7 @@ test('a Burmese answer with a stray foreign word is written again, once', async 
   assert.equal(await think(q({ channel: 'call', lang: 'my' })), 'စာฝากပါ။');
 
   assert.deepEqual(strayWords('Next.js နဲ့ AWS (၂–၃ သိန်း) https://astrids.dev'), []);
+  assert.deepEqual(strayWords('အခြေခံဆိုက်က ٥၅–85 ဒေါ်လာ'), ['٥']);
   assert.deepEqual(strayWords('アウンさんは'), []);
 });
 
@@ -172,9 +187,8 @@ test('calls get spoken-style instructions and clean speech', async () => {
   assert.match(requests[0].body.system[2].text, /phone call/);
 });
 
-test('the changing part of the prompt follows the site, language and channel', () => {
-  const s = situation({ site: 'astrid', channel: 'chat', lang: 'my', leads: 1 }, '2026-12-25');
-  assert.match(s, /Astrid studio website/);
+test('the changing part of the prompt follows the language and channel', () => {
+  const s = situation({ channel: 'chat', lang: 'my', leads: 1 }, '2026-12-25');
   assert.match(s, /Burmese/);
   assert.match(s, /already been sent/);
   assert.equal(forSpeech('1. One\n2. Two'), 'One Two');

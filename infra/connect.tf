@@ -24,8 +24,11 @@ resource "aws_cloudcontrolapi_resource" "connect_bot" {
 }
 
 locals {
-  greeting = "Hi! I'm Aung's A.I. assistant. Ask me about Aung's work, the Astrid studio, or leave a message. How can I help?"
-  sorry    = "Sorry, something went wrong on our side. Please send a message from the website instead. Goodbye!"
+  greeting = {
+    portfolio = "Hi! I'm Aung's A.I. assistant. Ask me about Aung's work, or leave a message. How can I help?"
+    astrid    = "Hi! I'm the A.I. assistant of Astrid, the software studio. Ask me about our work or prices, or leave a message. How can I help?"
+  }
+  sorry = "Sorry, something went wrong on our side. Please send a message from the website instead. Goodbye!"
 
   # How the bot listens on a call: 8 seconds to start speaking, and short pauses don't end a sentence.
   listening = {
@@ -54,8 +57,8 @@ locals {
   # One block of the flow. Blocks run left to right; `at` only places it in the Connect editor.
   steps = {
     language = { type = "UpdateContactData", next = "voice", at = 0, params = { LanguageCode = "en-US", TargetContact = "Current" } }
-    voice    = { type = "UpdateContactTextToSpeechVoice", next = "talk", at = 1, params = { TextToSpeechVoice = var.voice, TextToSpeechEngine = "Neural" } }
-    sorry    = { type = "MessageParticipant", next = "end", at = 3, params = { Text = local.sorry } }
+    voice    = { type = "UpdateContactTextToSpeechVoice", next = "site", at = 1, params = { TextToSpeechVoice = var.voice, TextToSpeechEngine = "Neural" } }
+    sorry    = { type = "MessageParticipant", next = "end", at = 4, params = { Text = local.sorry } }
   }
 
   flows = {
@@ -66,7 +69,8 @@ locals {
         EntryPointPosition = { x = 20, y = 20 }
         ActionMetadata = merge(
           { for id, step in local.steps : id => { position = { x = 200 + step.at * 260, y = 20 } } },
-          { talk = { position = { x = 720, y = 20 } }, end = { position = { x = 1240, y = 20 } } },
+          { for i, site in keys(local.greeting) : site => { position = { x = 980, y = 20 + i * 240 } } },
+          { site = { position = { x = 720, y = 20 } }, end = { position = { x = 1500, y = 20 } } },
         )
       }
       Actions = concat(
@@ -80,23 +84,34 @@ locals {
             Errors     = [{ NextAction = step.next, ErrorType = "NoMatchingError" }]
           }
         }],
+        # each website has a greeting of its own
+        [for site, greeting in local.greeting : {
+          Identifier = site
+          Type       = "ConnectParticipantWithLexBot"
+          Parameters = {
+            Text                 = greeting
+            LexV2Bot             = { AliasArn = local.bot_alias_arn }
+            LexSessionAttributes = merge(local.listening, attributes)
+          }
+          # the bot has already said goodbye when it lets go of the call
+          Transitions = {
+            NextAction = "end"
+            Conditions = []
+            Errors = [
+              { NextAction = "end", ErrorType = "NoMatchingCondition" },
+              { NextAction = "sorry", ErrorType = "NoMatchingError" },
+            ]
+          }
+        }],
         [
           {
-            Identifier = "talk"
-            Type       = "ConnectParticipantWithLexBot"
-            Parameters = {
-              Text                 = local.greeting
-              LexV2Bot             = { AliasArn = local.bot_alias_arn }
-              LexSessionAttributes = merge(local.listening, attributes)
-            }
-            # the bot has already said goodbye when it lets go of the call
+            Identifier = "site"
+            Type       = "Compare"
+            Parameters = { ComparisonValue = "$.Attributes.site" }
             Transitions = {
-              NextAction = "end"
-              Conditions = []
-              Errors = [
-                { NextAction = "end", ErrorType = "NoMatchingCondition" },
-                { NextAction = "sorry", ErrorType = "NoMatchingError" },
-              ]
+              NextAction = "portfolio"
+              Conditions = [{ NextAction = "astrid", Condition = { Operator = "Equals", Operands = ["astrid"] } }]
+              Errors     = [{ NextAction = "portfolio", ErrorType = "NoMatchingCondition" }]
             }
           },
           { Identifier = "end", Type = "DisconnectParticipant", Parameters = {}, Transitions = {} },

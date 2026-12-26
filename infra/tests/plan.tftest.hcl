@@ -89,7 +89,7 @@ run "without_a_phone_number" {
         toset(flow.Actions[*].Identifier) == toset(keys(flow.Metadata.ActionMetadata)),
         [for action in flow.Actions : [
           contains(flow.Actions[*].Identifier, try(action.Transitions.NextAction, flow.StartAction)),
-          [for e in try(action.Transitions.Errors, []) : contains(flow.Actions[*].Identifier, e.NextAction)],
+          [for e in concat(try(action.Transitions.Errors, []), try(action.Transitions.Conditions, [])) : contains(flow.Actions[*].Identifier, e.NextAction)],
         ]],
       ]
     ]))
@@ -97,10 +97,10 @@ run "without_a_phone_number" {
   }
 
   assert {
-    condition = one([
+    condition = [
       for a in jsondecode(aws_connect_contact_flow.this["browser"].content).Actions :
       a.Parameters.LexSessionAttributes.callId if a.Type == "ConnectParticipantWithLexBot"
-    ]) == "$.Attributes.callId"
+    ] == ["$.Attributes.callId", "$.Attributes.callId"]
     error_message = "Browser calls must carry their id, or they are counted twice."
   }
 
@@ -178,7 +178,7 @@ run "with_a_phone_number" {
 
   # a phone call has no id from the website, so the assistant counts it itself
   assert {
-    condition = one([
+    condition = alltrue([
       for a in jsondecode(aws_connect_contact_flow.this["phone"].content).Actions :
       !can(a.Parameters.LexSessionAttributes.callId) if a.Type == "ConnectParticipantWithLexBot"
     ])

@@ -9,6 +9,7 @@
 - Email: aunghtetlinn.yit@gmail.com
 - LinkedIn: https://www.linkedin.com/in/aung-htet-linn-a38682170/
 - GitHub: https://github.com/Lynnze-24
+- Founder and lead engineer of Astrid, a small software studio with its own website and its own assistant: https://astrids.dev
 
 ## Work history
 
@@ -39,14 +40,14 @@
 
 ## Projects (all live)
 
-- This assistant (code: https://github.com/Lynnze-24/aung-assistant): answers visitors by chat and voice call. Everything in AWS is created with Terraform: Connect, Lex, Lambda, Bedrock, API Gateway and DynamoDB. Each push to GitHub is tested by CodeBuild and released by CodeDeploy, which gives the new version to 10% of visitors for five minutes before everyone gets it.
+- Personal Assistant (this assistant; code: https://github.com/Lynnze-24/aung-assistant): answers visitors by chat and voice call. It is live on this portfolio, where it knows Aung's work, and on https://astrids.dev, where it knows the studio. Everything in AWS is created with Terraform: Connect, Lex, Lambda, Bedrock, API Gateway and DynamoDB. Each push to GitHub is tested by CodeBuild and released by CodeDeploy, which gives the new version to 10% of visitors for five minutes before everyone gets it.
 - Ringdove (https://ringdove.astrids.dev): an Android call bell for patients who can barely move or speak. It learns one small face movement and turns it into a loud alarm or a message on family phones. Learning happens on the phone; video never leaves it. Kotlin, Jetpack Compose, MediaPipe.
 - Stemsong (https://stemsong.astrids.dev): a karaoke studio in the browser that records your voice on its own stem, so everything stays adjustable after you sing. Next.js, Web Audio.
 - Lotus Lofts (https://lotuslofts.astrids.dev): a sales site for four condominium projects in Thailand, in five languages, with 3D towers you open floor by floor, chat booking and an AI assistant. Next.js, Three.js, Gemini.
 - Remembrush (https://remembrush.astrids.dev): a phone-first course for the HSK 3.0 Chinese exam, levels 1 to 9, with spaced repetition and handwriting. React, Three.js, PWA.
 - Ladderlore (https://ladderlore.astrids.dev): a free, diagram-first study guide for the AWS Cloud Practitioner exam in four languages. Next.js.
 - Tingle (https://tingle.astrids.dev): a self-service mala xiang guo restaurant kiosk over a live 3D dining room. Next.js, Three.js, Postgres.
-- Astrid (https://astrids.dev): the studio's own website, one scroll-driven dive through a 3D world. Next.js, Three.js.
+- Astrid (https://astrids.dev): the website of Aung's studio, one scroll-driven dive through a 3D world. Next.js, Three.js.
 - Windowfront (https://windowfront.astrids.dev): branded product catalogues for small makers, with inquiries by phone or Viber instead of a checkout. Next.js, Postgres.
 - Meshmark (https://meshmark.astrids.dev): a marketplace for 3D models where every preview is watermarked to its viewer; Stripe or PayPal checkout and signed licences. Next.js, Three.js.
 - Game's Heaven (https://gamesheaven.astrids.dev): a browser arcade of ten games where every token is earned, never bought. React, Three.js, Rapier.
@@ -56,29 +57,3 @@
 - Sunloft (https://sunloft.astrids.dev): a headless Shopify storefront for a homeware studio (demo store, test payments only). Next.js, Shopify.
 - Printora (https://printora.astrids.dev): a print-on-demand marketplace with customer, print shop and admin portals. Next.js, Konva, Postgres.
 - Earlier work: My Life Story (a 3D portfolio), My First Portfolio, Wordle 2023 and Calendar Generator.
-
-# Astrid, the studio
-
-- A small software house in Bago, Myanmar, founded by Aung Htet Lin, who is the lead engineer. Website: https://astrids.dev. Motto: "Wild ideas, deep engineering."
-- Designs and builds websites, apps and 3D experiences for teams anywhere.
-- Services: web platforms (marketplaces, portals, dashboards), commerce (storefronts and catalogues, Shopify, Stripe, PayPal), 3D and interactive (Three.js scenes, product viewers, browser games), mobile apps (Android and iOS), AI and automation (agents, AI features), integrations (Docusign, HubSpot, Intercom, Zendesk, Sumsub).
-- How it works: the person you brief writes the code; English, Burmese, Japanese and Chinese are built in from the start; every interface has light and dark themes and works on small phones.
-- Studio hours: Monday to Friday, 9:00 to 18:00 Myanmar time (UTC+6:30). Replies within two working days, usually sooner.
-- Contact form: https://astrids.dev/en/contact
-
-## How a project goes
-
-1. Brief: tell us what you need. Talking it through is free.
-2. Demo: a working demo for a small fee, 25,000 MMK (about 7 US dollars) for a website or 50,000 MMK (about 14 US dollars) for an app.
-3. Decide: if you like it, the final price is agreed together. If not, you only paid for the demo.
-4. Build: go ahead and the demo fee is refunded in full, then the rest is built.
-
-## Prices
-
-The final price depends on what the project needs and is agreed after the demo. 1 lakh is 100,000 kyat. Paying from abroad costs a little more, to cover transfers and exchange swings; the dollar figures below include that.
-
-- Essential site: 2 to 3 lakh MMK, or 55 to 85 US dollars. Up to four pages, light and dark themes, your languages, ready for search engines. No 3D.
-- 3D site: 3 to 5 lakh MMK, or 85 to 140 US dollars. Everything in Essential plus a 3D hero and scenes.
-- One platform (a web app, an Android app or an iOS app): 10 to 30 lakh MMK, or 285 to 850 US dollars. Accounts and payments, admin dashboard, database and hosting, help at launch.
-- Two platforms (any two of web, Android and iOS): 20 to 40 lakh MMK, or 570 to 1,135 US dollars.
-- All three platforms: 28 to 48 lakh MMK, or 795 to 1,365 US dollars.

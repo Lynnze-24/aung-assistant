@@ -1,4 +1,4 @@
-import { copyFile, readdir, rm, stat } from 'node:fs/promises';
+import { cp, readdir, rm, stat } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 /* Bundles the three Lambda functions and the website widget into dist/. */
@@ -30,7 +30,7 @@ const withoutChimeChat = {
 };
 
 await Promise.all([
-  lambda('agent', 'lambda/src/fulfil.ts').then(() => copyFile('lambda/src/knowledge.md', 'dist/agent/knowledge.md')),
+  lambda('agent', 'lambda/src/fulfil.ts').then(() => cp('lambda/src/knowledge', 'dist/agent/knowledge', { recursive: true })),
   lambda('api', 'lambda/src/api.ts'),
   lambda('stop', 'lambda/src/stop.ts'),
   build({

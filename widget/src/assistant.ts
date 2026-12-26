@@ -5,6 +5,7 @@ import { css } from './style';
 /*
  * <aung-assistant data-api="https://…" data-site="portfolio" lang="en">
  * One element for both websites: a button in the corner that opens a chat, with a voice call inside it.
+ * data-site also decides what the assistant knows: about Aung on the portfolio, about the studio on Astrid.
  */
 
 type Entry = { who: 'me' | 'bot'; text: string };
@@ -115,6 +116,11 @@ class AungAssistant extends HTMLElement {
     if (this.isConnected) this.#render();
   }
 
+  /** For a button on the page, such as "Try it live". */
+  open() {
+    if (!this.#open) this.#toggle(true);
+  }
+
   // ── what is on screen ─────────────────────────────────────────────
 
   #render() {
@@ -127,7 +133,7 @@ class AungAssistant extends HTMLElement {
           h(
             'header',
             {},
-            h('div', {}, h('h2', {}, t.title), h('p', {}, t.about)),
+            h('div', {}, h('h2', {}, t.title), h('p', {}, t.about[this.#site])),
             h('button', { class: 'icon', type: 'button', 'aria-label': t.close, click: () => this.#toggle(false) }, icon('close')),
           ),
           ...(this.#call ? [this.#callView(this.#call)] : [this.#logView(), this.#writeView()]),

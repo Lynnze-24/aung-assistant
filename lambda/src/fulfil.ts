@@ -17,11 +17,14 @@ const MAX_CHUNKS = 5;
 
 const SAY = {
   bye: 'Thanks for calling. Have a great day. Goodbye!',
-  still: "Are you still there? You can ask about Aung's work, the Astrid studio, or leave a message.",
+  still: {
+    portfolio: "Are you still there? You can ask about Aung's work, or leave a message.",
+    astrid: 'Are you still there? You can ask about the studio, its work or prices, or leave a message.',
+  },
   silence: "I can't hear anything, so I'll hang up now. Please call again any time. Goodbye!",
   timeUp: "We've reached the time limit for one call. You can call again, or send a message from the website. Goodbye!",
   full: 'Sorry, the assistant has reached its call limit for now. Please send a message from the website instead. Goodbye!',
-  trouble: "Sorry, I'm having trouble answering right now. Please try once more, or email Aung from the website.",
+  trouble: "Sorry, I'm having trouble answering right now. Please try once more, or use the contact form on the website.",
 };
 
 export type FulfilDeps = {
@@ -83,13 +86,13 @@ export function createFulfil(deps: FulfilDeps) {
       if (!text) {
         if (attrs.silent === '1') return hangUp(SAY.silence);
         attrs.silent = '1';
-        return listen(SAY.still);
+        return listen(SAY.still[site]);
       }
       attrs.silent = '0';
       // Lex can hear a goodbye in a longer sentence ("that's all I know about Astrid"), so only short ones count
       if (event.sessionState.intent.name === 'Goodbye' && text.split(/\s+/).length <= 6) return hangUp(SAY.bye);
     }
-    if (!text) return listen(SAY.still);
+    if (!text) return listen(SAY.still[site]);
 
     let reply: string;
     try {
