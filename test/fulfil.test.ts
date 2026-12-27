@@ -175,6 +175,12 @@ test('a time zone the visitor names is remembered for the booking', async () => 
   assert.match(said[3], /9:00 am London time \(3:30 pm Myanmar time\)/);
 });
 
+test("the browser's time zone is used when the visitor names none", async () => {
+  const t = setup({ think: (q) => q.freeTimes('2026-12-29', '', never) });
+  const res = await t.say('1', { ...chat, tz: 'Asia/Tokyo' });
+  assert.match((res.messages![0] as { content: string }).content, /Tokyo time: 12:00 am, 10:30 am/);
+});
+
 test('no more meetings than allowed are booked in a day', async () => {
   const said: string[] = [];
   const t = setup({

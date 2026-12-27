@@ -128,7 +128,7 @@ export function createFulfil(deps: FulfilDeps) {
         tz: session.tz || zone(attrs.tz),
         meeting: session.meeting,
         freeTimes: (date, tz, signal) => {
-          session.tz = tz || session.tz;
+          if (tz) session.tz = tz;
           return freeTimes(deps.calendar, date, session.tz || zone(attrs.tz), now(), signal).catch(
             orAdvise("The calendar can't be read right now. Offer to pass on a message with the times that suit them."),
           );

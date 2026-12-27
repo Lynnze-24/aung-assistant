@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import type { Booking, Busy, Calendar } from '../lambda/src/meetings';
 import type { Call, Session, Store } from '../lambda/src/store';
 
@@ -25,7 +26,11 @@ export function memoryStore() {
   const counters = new Map<string, number>();
   const store: Store = {
     getSession: async (id) => structuredClone(sessions.get(id)),
-    putSession: async (id, s) => void sessions.set(id, structuredClone(s)),
+    putSession: async (id, s) => {
+      // DynamoDB refuses these too
+      assert.ok(Object.values(s).every((v) => v !== undefined), 'a session must not hold undefined');
+      sessions.set(id, structuredClone(s));
+    },
     getCall: async (id) => calls.get(id),
     putCall: async (id, c) => void calls.set(id, c),
     take: async (counter, limit) => {
