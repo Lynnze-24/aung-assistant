@@ -145,26 +145,27 @@ test('the Google script books a free slot with an invitation and a Meet link, an
       return error ? (error as 'taken') : { meet };
     },
   };
-  assert.deepEqual(await bookMeeting(calendar, meeting, 'astrids.dev'), { meet: 'https://meet.google.com/abc' });
+  assert.deepEqual(await bookMeeting(calendar, meeting, 'Asia/Tokyo', 'astrids.dev'), { meet: 'https://meet.google.com/abc' });
   const { event, options } = google.sent[0];
   assert.deepEqual(options, { conferenceDataVersion: 1, sendUpdates: 'all' });
   assert.deepEqual([event.start.dateTime, event.end.dateTime], [at('2026-12-29T15:00'), at('2026-12-29T15:30')]);
+  assert.match(event.description, /^A website for my shop\n\nTuesday 29 December 2026, 5:30 pm Tokyo time \(3:00 pm Myanmar time\)\n\nBooked/);
   assert.deepEqual(event.attendees, [{ email: 'mya@example.com', displayName: 'Mya' }]);
   // Google allows only these characters in an id
   assert.match(event.id, /^[a-v0-9]{5,1024}$/);
 
   // asked again after a lost answer
-  assert.deepEqual(await bookMeeting(calendar, meeting, 'astrids.dev'), { meet: 'https://meet.google.com/abc' });
+  assert.deepEqual(await bookMeeting(calendar, meeting, 'Asia/Tokyo', 'astrids.dev'), { meet: 'https://meet.google.com/abc' });
   assert.equal(google.sent.length, 1);
   // somebody else wants the same slot
-  await assert.rejects(bookMeeting(calendar, { ...meeting, email: 'other@example.com' }, 'astrids.dev'), /just taken/);
+  await assert.rejects(bookMeeting(calendar, { ...meeting, email: 'other@example.com' }, 'Asia/Tokyo', 'astrids.dev'), /just taken/);
   assert.equal(google.sent.length, 1);
   assert.doesNotMatch(await freeTimes(calendar, '2026-12-29', 'Asia/Yangon', NOW), / 3:00 pm/);
 
   // Aung deletes the meeting, and the visitor books the same slot again
   google.events.get(event.id).status = 'cancelled';
-  await bookMeeting(calendar, meeting, 'astrids.dev');
+  await bookMeeting(calendar, meeting, 'Asia/Tokyo', 'astrids.dev');
   assert.equal(google.sent.length, 2);
-  await bookMeeting(calendar, meeting, 'astrids.dev');
+  await bookMeeting(calendar, meeting, 'Asia/Tokyo', 'astrids.dev');
   assert.equal(google.sent.length, 2);
 });

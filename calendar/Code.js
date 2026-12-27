@@ -29,7 +29,7 @@ function busy(from, to) {
   return calendars.primary.busy || [];
 }
 
-function book({ id, start, name, email, topic, from }) {
+function book({ id, start, when, name, email, topic, from }) {
   // one booking at a time, so two visitors can't get the same slot
   const lock = LockService.getScriptLock();
   lock.waitLock(5000);
@@ -43,11 +43,12 @@ function book({ id, start, name, email, topic, from }) {
     const end = new Date(new Date(start).getTime() + MINUTES * 60000).toISOString();
     if (busy(start, end).length) return { error: 'taken' };
 
+    // Google titles the invitation in this calendar's time zone, so `when` tells the visitor their own time
     const event = Calendar.Events.insert(
       {
         id,
         summary: `${name} and Aung Htet Lin`,
-        description: `${topic}\n\nBooked with the AI assistant on ${from}. To change or cancel, reply to this invitation.`,
+        description: `${topic}\n\n${when}\n\nBooked with the AI assistant on ${from}. To change or cancel, reply to this invitation.`,
         start: { dateTime: start },
         end: { dateTime: end },
         attendees: [{ email, displayName: name }],

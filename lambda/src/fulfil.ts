@@ -139,7 +139,7 @@ export function createFulfil(deps: FulfilDeps) {
           const meeting = checkMeeting(input, tz, now());
           if (!(await deps.store.take(`meeting#${new Date(now()).toISOString().slice(0, 10)}`, deps.meetingsPerDay, 3)))
             throw new NotBooked('Not booked: no more meetings can be booked today. Offer to pass on a message instead.');
-          await bookMeeting(deps.calendar, meeting, HOSTS[site], signal).catch(
+          await bookMeeting(deps.calendar, meeting, tz, HOSTS[site], signal).catch(
             orAdvise("The calendar didn't answer, so it is not certain that the meeting is booked. Call book_meeting once more with the same details: the same meeting is never booked twice."),
           );
           session.meeting = `${sayTimes(meeting.start, tz)}, invitation to ${meeting.email}`;

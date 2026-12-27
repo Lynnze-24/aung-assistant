@@ -154,13 +154,14 @@ The assistant reaches Google Calendar through a small script of your own, [calen
 your Google account, so no Google password or token leaves it. It tells the assistant only when you are busy, never with
 whom or why. Until it is set up, the assistant takes a message instead.
 
-1. Make a key: `openssl rand -hex 32`. Its SHA-256 is `printf %s <key> | sha256sum`.
-2. Signed in to the Google account with the calendar, create a project on [script.google.com](https://script.google.com).
+1. Set the calendar to your own time zone in its settings: Google writes the title of every invitation in it.
+2. Make a key: `openssl rand -hex 32`. Its SHA-256 is `printf %s <key> | sha256sum`.
+3. Signed in to the Google account with the calendar, create a project on [script.google.com](https://script.google.com).
    In the project settings, tick "Show appsscript.json manifest file in editor". Copy both files from [calendar/](calendar)
    into it, and put the SHA-256 into `KEY_HASH`.
-3. Run `test` once and approve the calendar access.
-4. **Deploy > New deployment > Web app**, run as you, open to anyone. The key keeps everyone else out.
-5. Store the address and the key in AWS, encrypted:
+4. Run `test` once and approve the calendar access.
+5. **Deploy > New deployment > Web app**, run as you, open to anyone. The key keeps everyone else out.
+6. Store the address and the key in AWS, encrypted:
 
    ```sh
    aws ssm put-parameter --name /aung-assistant/calendar --type SecureString \

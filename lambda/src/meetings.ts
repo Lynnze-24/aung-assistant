@@ -23,7 +23,8 @@ const MINUTE = 60_000;
 const DAY = 1440 * MINUTE;
 
 export type Busy = { start: string; end: string };
-export type Booking = { id: string; start: string; name: string; email: string; topic: string; from: string };
+/** `when` is the visitor's time in words, for the invitation. */
+export type Booking = { id: string; start: string; when: string; name: string; email: string; topic: string; from: string };
 
 export interface Calendar {
   busy(from: string, to: string, signal?: AbortSignal): Promise<Busy[]>;
@@ -134,9 +135,9 @@ export function checkMeeting(input: unknown, timeZone: string, now: number): Mee
 /** The same visitor asking for the same slot again gets the meeting that is already there. */
 const bookingId = (m: Meeting) => createHash('sha256').update(`${m.start}|${m.email}`).digest('hex').slice(0, 32);
 
-export async function bookMeeting(calendar: Calendar, meeting: Meeting, from: string, signal?: AbortSignal) {
+export async function bookMeeting(calendar: Calendar, meeting: Meeting, timeZone: string, from: string, signal?: AbortSignal) {
   const { start, name, email, topic } = meeting;
-  const done = await calendar.book({ id: bookingId(meeting), start: new Date(start).toISOString(), name, email, topic, from }, signal);
+  const done = await calendar.book({ id: bookingId(meeting), start: new Date(start).toISOString(), when: sayTimes(start, timeZone), name, email, topic, from }, signal);
   if (done === 'taken') throw new NotBooked('Not booked: that time was just taken. Call free_times again and offer another one.');
   return done;
 }
