@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { APIGatewayProxyEventV2, LexV2Event } from 'aws-lambda';
 import { createApi } from '../lambda/src/api';
 import { createFulfil } from '../lambda/src/fulfil';
-import { memoryStore } from '../test/helpers';
+import { memoryCalendar, memoryStore } from '../test/helpers';
 
 /*
  * The assistant's API on this computer, for working on the websites without AWS:
@@ -23,6 +23,9 @@ const fulfil = createFulfil({
     return `This is a stand-in answer to "${q.text}" (${q.site}, ${q.lang}, ${q.turns.length} earlier turns).\n\nSee https://astrids.dev for more.`;
   },
   notify: async () => {},
+  calendar: memoryCalendar().calendar,
+  notifyMeeting: async () => {},
+  meetingsPerDay: 99,
   callCaps: { daily: 99, monthly: 99 },
   maxCallSeconds: 300,
 });

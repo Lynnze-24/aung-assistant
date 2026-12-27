@@ -56,12 +56,12 @@ test('other websites are turned away', async () => {
 
 test('chat starts a session and carries it on', async () => {
   const t = setup();
-  const first = await t.send('POST /chat', { text: ' hi ', site: 'astrid', lang: 'ja' });
+  const first = await t.send('POST /chat', { text: ' hi ', site: 'astrid', lang: 'ja', tz: 'Asia/Tokyo' });
   assert.equal(first.status, 200);
   assert.equal(first.body.reply, 'hello');
   await t.send('POST /chat', { text: 'more', sessionId: first.body.sessionId });
   assert.equal(t.asked[1].sessionId, first.body.sessionId);
-  assert.deepEqual(t.asked[0], { sessionId: first.body.sessionId, text: 'hi', attrs: { site: 'astrid', lang: 'ja', channel: 'chat' } });
+  assert.deepEqual(t.asked[0], { sessionId: first.body.sessionId, text: 'hi', attrs: { site: 'astrid', lang: 'ja', tz: 'Asia/Tokyo', channel: 'chat' } });
 });
 
 test('bad input is refused before anything is spent', async () => {
@@ -75,7 +75,7 @@ test('bad input is refused before anything is spent', async () => {
 test('unknown site and language fall back to safe values', async () => {
   const t = setup();
   await t.send('POST /chat', { text: 'hi', site: '<script>', lang: 'xx' });
-  assert.deepEqual(t.asked[0].attrs, { site: 'portfolio', lang: 'en', channel: 'chat' });
+  assert.deepEqual(t.asked[0].attrs, { site: 'portfolio', lang: 'en', tz: '', channel: 'chat' });
 });
 
 test('one visitor has a limit, and all visitors together have one', async () => {

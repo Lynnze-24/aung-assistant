@@ -1,4 +1,22 @@
+import type { Booking, Busy, Calendar } from '../lambda/src/meetings';
 import type { Call, Session, Store } from '../lambda/src/store';
+
+/** The calendar, in memory. */
+export function memoryCalendar(busy: Busy[] = []) {
+  const booked: Booking[] = [];
+  const end = (start: string) => new Date(Date.parse(start) + 30 * 60_000).toISOString();
+  const taken = () => [...busy, ...booked.map(({ start }) => ({ start, end: end(start) }))];
+  const calendar: Calendar = {
+    busy: async (from, to) => taken().filter((b) => Date.parse(b.start) < Date.parse(to) && Date.parse(b.end) > Date.parse(from)),
+    async book(b) {
+      if (booked.some(({ id }) => id === b.id)) return { meet: 'https://meet.google.com/abc' };
+      if ((await calendar.busy(b.start, end(b.start))).length) return 'taken';
+      booked.push(b);
+      return { meet: 'https://meet.google.com/abc' };
+    },
+  };
+  return { calendar, booked };
+}
 
 /** The database, in memory. */
 export function memoryStore() {

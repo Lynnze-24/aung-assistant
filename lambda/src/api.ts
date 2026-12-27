@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { ConnectClient, StartWebRTCContactCommand, StopContactCommand } from '@aws-sdk/client-connect';
 import { LexRuntimeV2Client, RecognizeTextCommand } from '@aws-sdk/client-lex-runtime-v2';
+import { zone } from './meetings';
 import { dynamoStore, takeWithinCaps, type Caps, type Store } from './store';
 
 /* The websites talk to this. Chat goes to the Lex bot; calls start in Amazon Connect, which uses the same bot. */
@@ -63,6 +64,7 @@ export function createApi(deps: ApiDeps) {
     const attrs = {
       site: body.site === 'astrid' ? 'astrid' : 'portfolio',
       lang: LANGS.includes(body.lang as string) ? (body.lang as string) : 'en',
+      tz: zone(body.tz),
     };
 
     try {

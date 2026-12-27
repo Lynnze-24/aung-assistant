@@ -104,6 +104,25 @@ run "without_a_phone_number" {
     error_message = "Browser calls must carry their id, or they are counted twice."
   }
 
+  # a caller is offered times in their own time zone
+  assert {
+    condition = [
+      for a in jsondecode(aws_connect_contact_flow.this["browser"].content).Actions :
+      a.Parameters.LexSessionAttributes.tz if a.Type == "ConnectParticipantWithLexBot"
+    ] == ["$.Attributes.tz", "$.Attributes.tz"]
+    error_message = "Browser calls must carry the visitor's time zone."
+  }
+
+  # the key to the calendar is one parameter, and only the agent may read it
+  assert {
+    condition = (
+      contains(flatten([for s in jsondecode(aws_iam_role_policy.agent.policy).Statement : s.Resource if s.Action == "ssm:GetParameter"]),
+      "arn:aws:ssm:ap-southeast-1:111122223333:parameter${aws_lambda_function.agent.environment[0].variables.CALENDAR_PARAMETER}") &&
+      !strcontains(aws_iam_role_policy.api.policy, "ssm:")
+    )
+    error_message = "The agent must be able to read the calendar's key, and nobody else."
+  }
+
   # everything off at the first cent on the card
   assert {
     condition = (

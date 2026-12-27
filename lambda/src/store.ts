@@ -9,6 +9,10 @@ export type Session = {
   startedAt: number;
   /** messages already passed on to Aung in this conversation */
   leads: number;
+  /** the time zone the visitor named, when it is not the browser's */
+  tz?: string;
+  /** the meeting booked in this conversation, in words */
+  meeting?: string;
 };
 
 export type Call = { contactId: string };

@@ -301,7 +301,7 @@ class AungAssistant extends HTMLElement {
     const res = await fetch(this.dataset.api + path, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ site: this.#site, lang: this.#lang, ...body }),
+      body: JSON.stringify({ site: this.#site, lang: this.#lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...body }),
       keepalive,
       signal: keepalive ? undefined : AbortSignal.timeout(32_000),
     });

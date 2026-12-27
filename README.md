@@ -2,11 +2,13 @@
 
 A chat and voice assistant for my portfolio, [aunghtetlinn.astrids.dev](https://aunghtetlinn.astrids.dev), and my
 studio, [astrids.dev](https://astrids.dev). It is live on both. On the portfolio it answers only about me, on Astrid only about
-the studio, its work and its prices. Visitors can also leave a message, which arrives by email. Everything in AWS is
-created by Terraform.
+the studio, its work and its prices. Visitors can also leave a message, which arrives by email,
+and book a 30-minute meeting in my calendar. Everything in AWS is created by Terraform.
 
 - **Chat** answers in the visitor's language.
 - **Calls** run in the browser, through the microphone. No phone and no app is needed.
+- **Meetings** can be booked in a chat or on a call. The assistant offers only times that are free in my Google Calendar,
+  in the visitor's own time zone, and Google emails the invitation with a Meet link.
 - **Costs are capped.** Every visitor and every day has a limit, and a safety stop switches everything off before a
   bill can grow.
 
@@ -24,6 +26,7 @@ flowchart LR
   agent --> bedrock[Bedrock<br>Ergo, Nova Pro]
   agent --> db[(DynamoDB)]
   agent -->|visitor's message| sns[SNS<br>email]
+  agent -->|free times, bookings| gcal[Google Calendar<br>through Apps Script]
 ```
 
 | AWS service | What it does here |
@@ -35,11 +38,11 @@ flowchart LR
 | Amazon Polly | The voice the caller hears |
 | Amazon Bedrock | The AI model: Amazon Ergo 1.0, with Amazon Nova Pro when Ergo is busy |
 | DynamoDB | Conversations and usage counters. They delete themselves after 30 days |
-| SNS | Emails visitors' messages, and carries the alarm of the safety stop |
+| SNS | Emails visitors' messages and new bookings, and carries the alarm of the safety stop |
 | AWS Budgets, EventBridge Scheduler | Trigger the safety stop |
 | CloudWatch | Logs, and the alarm that takes a bad version back |
 | CodeBuild, CodeDeploy | Test, build and release every change |
-| S3, Systems Manager Parameter Store | Terraform's state, and the settings that don't belong in a public repository |
+| S3, Systems Manager Parameter Store | Terraform's state, the settings that don't belong in a public repository, and the encrypted key to the calendar |
 | IAM | A separate, narrow role for each part |
 
 What the assistant knows is in [portfolio.md](lambda/src/knowledge/portfolio.md) and
@@ -76,6 +79,7 @@ flowchart LR
 | [infra/](infra) | Terraform for the assistant |
 | [pipeline/](pipeline) | Terraform for the pipeline and its permissions. Applied by hand, so the pipeline can't change itself |
 | [lambda/src/](lambda/src) | The three functions |
+| [calendar/](calendar) | The script that runs in Google and connects the calendar |
 | [widget/src/](widget/src) | The chat and call window for the websites, without a framework |
 | [scripts/](scripts) | The plan check, the release step and helpers for working on it |
 
@@ -143,6 +147,28 @@ gh variable set AWS_REGION --body ap-southeast-1
 
 **4. The websites.** `npm run build` puts the window in `dist/widget`. Copy that folder into a website and call it with
 the `api_url` that Terraform printed.
+
+### Meetings
+
+The assistant reaches Google Calendar through a small script of your own, [calendar/Code.js](calendar/Code.js). It runs in
+your Google account, so no Google password or token leaves it. It tells the assistant only when you are busy, never with
+whom or why. Until it is set up, the assistant takes a message instead.
+
+1. Make a key: `openssl rand -hex 32`. Its SHA-256 is `printf %s <key> | sha256sum`.
+2. Signed in to the Google account with the calendar, create a project on [script.google.com](https://script.google.com).
+   In the project settings, tick "Show appsscript.json manifest file in editor". Copy both files from [calendar/](calendar)
+   into it, and put the SHA-256 into `KEY_HASH`.
+3. Run `test` once and approve the calendar access.
+4. **Deploy > New deployment > Web app**, run as you, open to anyone. The key keeps everyone else out.
+5. Store the address and the key in AWS, encrypted:
+
+   ```sh
+   aws ssm put-parameter --name /aung-assistant/calendar --type SecureString \
+     --value '{"url":"https://script.google.com/macros/s/.../exec","key":"..."}'
+   ```
+
+The hours, the notice and how far ahead visitors can book are at the top of
+[lambda/src/meetings.ts](lambda/src/meetings.ts). At most 10 meetings a day are accepted (`meetings_per_day`).
 
 ### Changes the pipeline refuses
 

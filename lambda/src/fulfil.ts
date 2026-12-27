@@ -1,6 +1,7 @@
 import type { LexV2Event, LexV2Result } from 'aws-lambda';
 import { PublishCommand, SNSClient } from '@aws-sdk/client-sns';
 import { bedrockBrain, type Channel, type Lead, type Site, type Think } from './brain';
+import { bookMeeting, checkMeeting, freeTimes, googleCalendar, NotBooked, sayTime, sayTimes, zone, type Calendar, type Meeting } from './meetings';
 import { dynamoStore, takeWithinCaps, type Caps, type Session, type Store } from './store';
 
 /*
@@ -18,8 +19,8 @@ const MAX_CHUNKS = 5;
 const SAY = {
   bye: 'Thanks for calling. Have a great day. Goodbye!',
   still: {
-    portfolio: "Are you still there? You can ask about Aung's work, or leave a message.",
-    astrid: 'Are you still there? You can ask about the studio, its work or prices, or leave a message.',
+    portfolio: "Are you still there? You can ask about Aung's work, leave a message or book a meeting.",
+    astrid: 'Are you still there? You can ask about the studio, its work or prices, leave a message or book a meeting.',
   },
   silence: "I can't hear anything, so I'll hang up now. Please call again any time. Goodbye!",
   timeUp: "We've reached the time limit for one call. You can call again, or send a message from the website. Goodbye!",
@@ -27,13 +28,29 @@ const SAY = {
   trouble: "Sorry, I'm having trouble answering right now. Please try once more, or use the contact form on the website.",
 };
 
+type From = { site: Site; channel: Channel };
+
 export type FulfilDeps = {
   store: Store;
   think: Think;
-  notify: (lead: Lead, from: { site: Site; channel: Channel }) => Promise<void>;
+  notify: (lead: Lead, from: From) => Promise<void>;
+  calendar: Calendar;
+  /** tells Aung about a meeting that was booked */
+  notifyMeeting: (meeting: Meeting, from: From) => Promise<void>;
+  /** so nobody can fill the calendar, or have Google email strangers all day */
+  meetingsPerDay: number;
   callCaps: Caps;
   maxCallSeconds: number;
   now?: () => number;
+};
+
+const HOSTS: Record<Site, string> = { portfolio: 'aunghtetlinn.astrids.dev', astrid: 'astrids.dev' };
+
+/** What a visitor should change goes to the model as it is. Anything else is our trouble: it is logged, and the model gets advice. */
+const orAdvise = (advice: string) => (e: unknown) => {
+  if (e instanceof NotBooked) throw e;
+  console.error('calendar failed', e instanceof Error ? `${e.name}: ${e.message}` : e);
+  throw new Error(advice);
 };
 
 /** Splits at a line break or a space. The pieces join back into the same text. */
@@ -108,11 +125,32 @@ export function createFulfil(deps: FulfilDeps) {
           await deps.notify(lead, { site, channel });
           session.leads += 1;
         },
+        tz: session.tz || zone(attrs.tz),
+        meeting: session.meeting,
+        freeTimes: (date, tz, signal) => {
+          session.tz = tz || session.tz;
+          return freeTimes(deps.calendar, date, session.tz || zone(attrs.tz), now(), signal).catch(
+            orAdvise("The calendar can't be read right now. Offer to pass on a message with the times that suit them."),
+          );
+        },
+        bookMeeting: async (input, signal) => {
+          if (session.meeting) throw new NotBooked('Not booked: this conversation has already booked a meeting.');
+          const tz = session.tz || zone(attrs.tz);
+          const meeting = checkMeeting(input, tz, now());
+          if (!(await deps.store.take(`meeting#${new Date(now()).toISOString().slice(0, 10)}`, deps.meetingsPerDay, 3)))
+            throw new NotBooked('Not booked: no more meetings can be booked today. Offer to pass on a message instead.');
+          await bookMeeting(deps.calendar, meeting, HOSTS[site], signal).catch(
+            orAdvise("The calendar didn't answer, so it is not certain that the meeting is booked. Call book_meeting once more with the same details: the same meeting is never booked twice."),
+          );
+          session.meeting = `${sayTimes(meeting.start, tz)}, invitation to ${meeting.email}`;
+          await deps.notifyMeeting(meeting, { site, channel }).catch((e) => console.error('meeting email failed', e instanceof Error ? e.message : e));
+          return `The meeting is booked for ${sayTimes(meeting.start, tz)}. Google is emailing the invitation with the Google Meet link to ${meeting.email}.`;
+        },
       });
     } catch (e) {
       console.error('answer failed', e instanceof Error ? `${e.name}: ${e.message}` : e);
-      // a message may have gone out before the failure, so keep the count
-      if (session.leads) await deps.store.putSession(event.sessionId, session);
+      // a message or a booking may have gone out before the failure, so remember it
+      if (session.leads || session.meeting) await deps.store.putSession(event.sessionId, session);
       attrs.trouble = '1';
       return listen(SAY.trouble);
     }
@@ -125,20 +163,28 @@ export function createFulfil(deps: FulfilDeps) {
 }
 
 /** SNS subjects must be short, plain ASCII and one line. */
-export const subjectFor = (lead: Lead, site: Site) =>
-  `New inquiry from ${lead.name.replace(/[^\x20-\x7e]+/g, ' ').trim() || 'a visitor'} (${site})`.replace(/\s+/g, ' ').slice(0, 99);
+const ascii = (s: string) => s.replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim();
+const who = (name: string) => ascii(name) || 'a visitor';
+export const subjectFor = (lead: Lead, site: Site) => ascii(`New inquiry from ${who(lead.name)} (${site})`).slice(0, 99);
 
-function snsNotify(topicArn: string): FulfilDeps['notify'] {
+function emails(topicArn: string): Pick<FulfilDeps, 'notify' | 'notifyMeeting'> {
   const sns = new SNSClient({});
-  return async (lead, from) => {
-    const where = `${from.site === 'astrid' ? 'astrids.dev' : 'the portfolio'}, by ${from.channel === 'call' ? 'voice call' : 'text chat'}`;
-    await sns.send(
-      new PublishCommand({
-        TopicArn: topicArn,
-        Subject: subjectFor(lead, from.site),
-        Message: `Name: ${lead.name}\nContact: ${lead.contact}\nFrom: ${where}\n\n${lead.message}\n\nThe assistant took this message. Reply to the contact above, not to this email.`,
-      }),
-    );
+  const send = (Subject: string, Message: string) => sns.send(new PublishCommand({ TopicArn: topicArn, Subject, Message }));
+  const where = (from: From) => `${HOSTS[from.site]}, by ${from.channel === 'call' ? 'voice call' : 'text chat'}`;
+  return {
+    async notify(lead, from) {
+      await send(
+        subjectFor(lead, from.site),
+        `Name: ${lead.name}\nContact: ${lead.contact}\nFrom: ${where(from)}\n\n${lead.message}\n\nThe assistant took this message. Reply to the contact above, not to this email.`,
+      );
+    },
+    async notifyMeeting(m, from) {
+      const when = sayTime(m.start, 'Asia/Yangon');
+      await send(
+        ascii(`Meeting booked: ${when}, ${who(m.name)}`).slice(0, 99),
+        `When: ${when} Myanmar time, 30 minutes\nName: ${m.name}\nEmail: ${m.email}\nFrom: ${where(from)}\n\n${m.topic}\n\nThe meeting and its Google Meet link are in your Google Calendar. To cancel, delete it there: Google then tells the visitor.`,
+      );
+    },
   };
 }
 
@@ -149,7 +195,9 @@ export const handler = (event: LexV2Event) => {
   live ??= createFulfil({
     store: dynamoStore(env.TABLE, Number(env.KEEP_DAYS)),
     think: bedrockBrain(env.MODEL_ID, env.BACKUP_MODEL_ID),
-    notify: snsNotify(env.TOPIC_ARN),
+    ...emails(env.TOPIC_ARN),
+    calendar: googleCalendar(env.CALENDAR_PARAMETER),
+    meetingsPerDay: Number(env.MEETINGS_PER_DAY),
     callCaps: { daily: Number(env.CALLS_PER_DAY), monthly: Number(env.CALLS_PER_MONTH) },
     maxCallSeconds: Number(env.MAX_CALL_SECONDS),
   });

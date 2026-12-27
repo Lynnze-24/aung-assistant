@@ -25,8 +25,8 @@ resource "aws_cloudcontrolapi_resource" "connect_bot" {
 
 locals {
   greeting = {
-    portfolio = "Hi! I'm Aung's A.I. assistant. Ask me about Aung's work, or leave a message. How can I help?"
-    astrid    = "Hi! I'm the A.I. assistant of Astrid, the software studio. Ask me about our work or prices, or leave a message. How can I help?"
+    portfolio = "Hi! I'm Aung's A.I. assistant. Ask me about Aung's work, leave a message, or book a meeting. How can I help?"
+    astrid    = "Hi! I'm the A.I. assistant of Astrid, the software studio. Ask me about our work or prices, leave a message, or book a meeting. How can I help?"
   }
   sorry = "Sorry, something went wrong on our side. Please send a message from the website instead. Goodbye!"
 
@@ -45,6 +45,7 @@ locals {
         channel = "call"
         site    = "$.Attributes.site"
         lang    = "$.Attributes.lang"
+        tz      = "$.Attributes.tz"
         callId  = "$.Attributes.callId"
       }
       phone = {

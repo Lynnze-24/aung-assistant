@@ -1,9 +1,13 @@
 # Two small functions, bundled by `npm run build` into ../dist. A third one, the safety stop, is in safety.tf.
-#   agent: Lex calls it on every turn of a chat or call; it asks the AI model and passes messages on
+#   agent: Lex calls it on every turn of a chat or call; it asks the AI model, passes messages on and books meetings
 #   api:   the websites call it, through API Gateway
 
 locals {
   functions = toset(["agent", "api"])
+
+  # The address and key of the calendar script, encrypted. It is put there by hand (README.md, "Meetings"), so that
+  # neither the code nor Terraform's state holds the key.
+  calendar_parameter = "/${local.name}/calendar"
 
   # settings both functions share
   common_env = {
@@ -85,6 +89,11 @@ resource "aws_iam_role_policy" "agent" {
         Action   = "sns:Publish"
         Resource = aws_sns_topic.leads.arn
       },
+      {
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = "arn:aws:ssm:${var.region}:${local.account_id}:parameter${local.calendar_parameter}"
+      },
     ]
   })
 }
@@ -131,6 +140,9 @@ resource "aws_lambda_function" "agent" {
       MODEL_ID        = var.model_id
       BACKUP_MODEL_ID = var.backup_model_id
       TOPIC_ARN       = aws_sns_topic.leads.arn
+
+      CALENDAR_PARAMETER = local.calendar_parameter
+      MEETINGS_PER_DAY   = var.limits.meetings_per_day
     })
   }
 

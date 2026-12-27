@@ -57,6 +57,9 @@ const q = (over: Partial<Question> = {}): Question => ({
   text: 'Who is Aung?',
   leads: 0,
   sendLead: async () => {},
+  tz: 'Asia/Yangon',
+  freeTimes: async () => 'free: 15:00',
+  bookMeeting: async () => 'The meeting is booked for Tuesday.',
   ...over,
 });
 
@@ -111,22 +114,24 @@ test('a chat tries a busy model again before it asks the backup', async () => {
   assert.deepEqual(requests.map((r) => decodeURIComponent(r.path).split('/')[2]), ['global.amazon.ergo-1.0', 'global.amazon.ergo-1.0']);
 });
 
-test('on a call the backup answers at once when the model is busy, without its thoughts', async () => {
+test('on a call the backup answers soon when the model stays busy, without its thoughts', async () => {
   const input = { name: 'Mya', contact: 'mya@example.com', message: 'A shop website' };
   const thought = { reasoningContent: { redactedContent: 'dGhpbmtpbmc=' } };
   replies = [
     { content: [thought, { toolUse: { toolUseId: 't1', name: 'send_message', input } }], stopReason: 'tool_use' },
+    'busy',
+    'busy',
     'busy',
     text('<thinking>It was sent.</thinking>\n\nSent!'),
   ];
   let sent = 0;
   assert.equal(await think(q({ channel: 'call', sendLead: async () => void sent++ })), 'Sent!');
   assert.equal(sent, 1);
-  assert.deepEqual(requests.map((r) => decodeURIComponent(r.path).split('/')[2]), ['global.amazon.ergo-1.0', 'global.amazon.ergo-1.0', 'apac.amazon.nova-pro-v1:0']);
-  assert.equal(JSON.stringify(requests[2].body.messages).includes('reasoningContent'), false);
-  assert.equal(requests[2].body.messages.at(-2).content[0].toolUse.toolUseId, 't1');
+  assert.deepEqual(requests.map((r) => decodeURIComponent(r.path).split('/')[2]), [...Array(4).fill('global.amazon.ergo-1.0'), 'apac.amazon.nova-pro-v1:0']);
+  assert.equal(JSON.stringify(requests[4].body.messages).includes('reasoningContent'), false);
+  assert.equal(requests[4].body.messages.at(-2).content[0].toolUse.toolUseId, 't1');
 
-  replies = ['busy', 'busy'];
+  replies = ['busy', 'busy', 'busy', 'busy'];
   await assert.rejects(think(q({ channel: 'call' })), /Too many requests/);
 });
 
@@ -143,9 +148,53 @@ test('an incomplete message is not sent, and the model is told', async () => {
 
 test('a model that keeps calling the tool is stopped', async () => {
   const again = { content: [{ toolUse: { toolUseId: 't1', name: 'send_message', input: {} } }], stopReason: 'tool_use' };
-  replies = [again, again, again, again];
+  replies = [again, again, again, again, again, again];
   await assert.rejects(think(q()), /empty reply/);
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 5);
+});
+
+test('a meeting is looked up, booked and confirmed in one go', async () => {
+  const tool = (name: string, input: unknown) => ({ content: [{ toolUse: { toolUseId: name, name, input } }], stopReason: 'tool_use' });
+  const booking = { start: '2026-12-29T15:00', name: 'Mya', email: 'mya@example.com', topic: 'A shop' };
+  replies = [tool('free_times', { date: '2026-12-29', time_zone: 'Asia/Tokyo' }), tool('book_meeting', booking), text('Booked!')];
+  const used: unknown[] = [];
+  const answer = await think(
+    q({
+      freeTimes: async (date, tz) => (used.push([date, tz]), 'free: 15:00'),
+      bookMeeting: async (input) => (used.push(input), 'The meeting is booked for Tuesday.'),
+    }),
+  );
+  assert.equal(answer, 'Booked!');
+  assert.deepEqual(used, [['2026-12-29', 'Asia/Tokyo'], booking]);
+  assert.deepEqual(requests[0].body.toolConfig.tools.map((t: any) => t.toolSpec.name), ['send_message', 'free_times', 'book_meeting']);
+  assert.match(requests[1].body.messages.at(-1).content[0].toolResult.content[0].text, /free: 15:00/);
+});
+
+test('a booked meeting is confirmed even when the model fails right after', async () => {
+  replies = [{ content: [{ toolUse: { toolUseId: 't1', name: 'book_meeting', input: {} } }], stopReason: 'tool_use' }, 'busy', 'busy', 'busy', 'busy'];
+  assert.equal(await think(q({ channel: 'call' })), 'The meeting is booked for Tuesday.');
+});
+
+test('an answer that only claims a meeting is booked never reaches the visitor', async () => {
+  const claims = ['Thanks! The meeting is booked for tomorrow.', 'You’re booked with Aung.', 'ချိန်းပြီးပါပြီ။', '打ち合わせを予約しました。', '已为您预约。'];
+  const fine = ['It is not booked yet. Is that right?', 'Shall I book it?', 'You can book a meeting.', 'ဒီအချိန်နဲ့ ချိန်းပေးရမလား။', '予約してもよろしいですか。', '要预约吗？'];
+  for (const claim of claims) {
+    replies = [text(claim), text('Is that email right?')];
+    assert.equal(await think(q()), 'Is that email right?', claim);
+  }
+  assert.match(requests[1].body.messages.at(-1).content[0].text, /book_meeting has not been called/);
+  for (const line of fine) {
+    replies = [text(line)];
+    assert.equal(await think(q()), line);
+  }
+  // it insists
+  replies = [text(claims[0]), text(claims[0])];
+  assert.equal(await think(q()), 'It is not booked yet. Shall I book it now?');
+  // it books after the warning, or the meeting was booked earlier
+  replies = [text(claims[0]), { content: [{ toolUse: { toolUseId: 't1', name: 'book_meeting', input: {} } }], stopReason: 'tool_use' }, text(claims[0])];
+  assert.equal(await think(q()), claims[0]);
+  replies = [text(claims[0])];
+  assert.equal(await think(q({ meeting: 'Tuesday 15:00' })), claims[0]);
 });
 
 test('a filtered answer becomes a polite sentence; an empty answer is an error', async () => {
@@ -168,7 +217,7 @@ test('a Burmese answer with a stray foreign word is written again, once', async 
   assert.equal(requests.length, 2);
 
   // the second try fails: the first answer still counts
-  replies = [text('စာฝากပါ။'), 'busy', 'busy'];
+  replies = [text('စာฝากပါ။'), 'busy', 'busy', 'busy', 'busy'];
   assert.equal(await think(q({ channel: 'call', lang: 'my' })), 'စာฝากပါ။');
 
   assert.deepEqual(strayWords('Next.js နဲ့ AWS (၂–၃ သိန်း) https://astrids.dev'), []);
@@ -188,8 +237,14 @@ test('calls get spoken-style instructions and clean speech', async () => {
 });
 
 test('the changing part of the prompt follows the language and channel', () => {
-  const s = situation({ channel: 'chat', lang: 'my', leads: 1 }, '2026-12-25');
+  const now = Date.parse('2026-12-27T13:05:00+06:30');
+  const s = situation({ channel: 'chat', lang: 'my', leads: 1, tz: 'Asia/Yangon' }, now);
   assert.match(s, /Burmese/);
   assert.match(s, /already been sent/);
+  assert.match(s, /In Myanmar it is now Sunday 27 December 2026, 1:05 pm\.\nThe visitor is in the same time zone/);
+  const abroad = situation({ channel: 'call', lang: 'en', leads: 0, tz: 'Asia/Tokyo', meeting: 'Tuesday 15:00' }, now);
+  assert.match(abroad, /Asia\/Tokyo, where it is now Sunday 27 December 2026, 3:35 pm/);
+  assert.match(abroad, /already booked in this conversation: Tuesday 15:00/);
+  assert.match(situation({ channel: 'chat', lang: 'en', leads: 0, tz: '' }, now), /ask which city/);
   assert.equal(forSpeech('1. One\n2. Two'), 'One Two');
 });

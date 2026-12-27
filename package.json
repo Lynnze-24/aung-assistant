@@ -19,6 +19,7 @@
     "@aws-sdk/client-lambda": "^3.1197.0",
     "@aws-sdk/client-lex-runtime-v2": "^3.1197.0",
     "@aws-sdk/client-sns": "^3.1197.0",
+    "@aws-sdk/client-ssm": "^3.1197.0",
     "@aws-sdk/lib-dynamodb": "^3.1197.0",
     "amazon-chime-sdk-js": "^3.33.0"
   },

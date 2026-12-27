@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import type { LexV2Event } from 'aws-lambda';
 import type { Lead, Question } from '../lambda/src/brain';
 import { chunks, createFulfil, subjectFor, type FulfilDeps } from '../lambda/src/fulfil';
-import { memoryStore } from './helpers';
+import type { Meeting } from '../lambda/src/meetings';
+import { memoryCalendar, memoryStore } from './helpers';
 
 const LEAD: Lead = { name: 'Mya', contact: 'mya@example.com', message: 'A website for my shop' };
 
@@ -11,6 +12,8 @@ function setup(over: Partial<FulfilDeps> = {}) {
   const memory = memoryStore();
   const asked: Question[] = [];
   const mailed: Lead[] = [];
+  const met: Meeting[] = [];
+  const { calendar, booked } = memoryCalendar();
   const clock = { now: Date.UTC(2026, 11, 25) };
   const fulfil = createFulfil({
     store: memory.store,
@@ -19,6 +22,9 @@ function setup(over: Partial<FulfilDeps> = {}) {
       return `answer to: ${q.text}`;
     },
     notify: async (lead) => void mailed.push(lead),
+    calendar,
+    notifyMeeting: async (meeting) => void met.push(meeting),
+    meetingsPerDay: 2,
     callCaps: { daily: 2, monthly: 10 },
     maxCallSeconds: 300,
     now: () => clock.now,
@@ -30,7 +36,7 @@ function setup(over: Partial<FulfilDeps> = {}) {
       inputTranscript: text,
       sessionState: { sessionAttributes: attrs, intent: { name: intent, state: 'ReadyForFulfillment', slots: {} } },
     } as unknown as LexV2Event);
-  return { ...memory, asked, mailed, clock, say };
+  return { ...memory, asked, mailed, met, booked, clock, say };
 }
 
 const chat = { channel: 'chat', site: 'astrid', lang: 'my' };
@@ -133,6 +139,85 @@ test('when the model fails, the visitor hears so and a message already sent stay
   assert.equal(res.sessionState.sessionAttributes?.trouble, '1');
   assert.equal(t.sessions.get('s1')!.leads, 1);
   assert.deepEqual(t.sessions.get('s1')!.turns, []);
+});
+
+const MEETING = { start: '2026-12-29T15:00', name: 'Mya', email: 'mya@example.com', topic: 'A website for my shop' };
+const never = new AbortController().signal;
+
+test('a conversation books one meeting, and Aung hears about it', async () => {
+  const said: string[] = [];
+  const t = setup({
+    think: async (q) => {
+      await q.bookMeeting({ ...MEETING, start: `2026-12-29T1${7 + said.length}:30` }, never).then((s) => said.push(s), (e: Error) => said.push(e.message));
+      return `${q.meeting}`;
+    },
+  });
+  await t.say('1', { ...chat, tz: 'Asia/Tokyo' });
+  const second = await t.say('2', { ...chat, tz: 'Asia/Tokyo' });
+  assert.match(said[0], /booked for Tuesday 29 December 2026, 5:30 pm Tokyo time \(3:00 pm Myanmar time\).*mya@example\.com/);
+  assert.match(said[1], /^Not booked: this conversation/);
+  assert.match((second.messages![0] as { content: string }).content, /5:30 pm Tokyo.*mya@example\.com/);
+  assert.deepEqual([t.booked.length, t.met.length, t.booked[0].from], [1, 1, 'astrids.dev']);
+});
+
+test('a time zone the visitor names is remembered for the booking', async () => {
+  const said: string[] = [];
+  const t = setup({
+    think: async (q) => {
+      said.push(q.tz, said.length ? await q.bookMeeting({ ...MEETING, start: '2026-12-29T09:00' }, never) : await q.freeTimes('2026-12-29', 'Europe/London', never));
+      return 'done';
+    },
+  });
+  await t.say('1', { ...chat, tz: 'Asia/Tokyo' });
+  await t.say('2', { ...chat, tz: 'Asia/Tokyo' });
+  assert.match(said[1], /London time/);
+  assert.equal(said[2], 'Europe/London');
+  assert.match(said[3], /9:00 am London time \(3:30 pm Myanmar time\)/);
+});
+
+test('no more meetings than allowed are booked in a day', async () => {
+  const said: string[] = [];
+  const t = setup({
+    think: async (q) => {
+      await q.bookMeeting({ ...MEETING, start: `2026-12-29T1${said.length}:00` }, never).then((s) => said.push(s), (e: Error) => said.push(e.message));
+      return 'done';
+    },
+  });
+  for (const id of ['a', 'b', 'c']) await t.say('1', chat, 'FallbackIntent', id);
+  assert.equal(t.booked.length, 2);
+  assert.match(said[2], /no more meetings can be booked today/);
+});
+
+test('when the calendar is down, the model gets advice instead of the error, and a lost booking can be repeated', async () => {
+  const said: string[] = [];
+  let down = true;
+  const { calendar, booked } = memoryCalendar();
+  const t = setup({
+    calendar: {
+      busy: async () => Promise.reject(new Error('secret address')),
+      // the meeting is made, but the answer gets lost
+      book: async (b) => {
+        const done = await calendar.book(b);
+        if (down) throw new Error('timeout');
+        return done;
+      },
+    },
+    think: async (q) => {
+      const note = (e: Error) => said.push(e.message);
+      await q.freeTimes('2026-12-29', q.tz, never).catch(note);
+      await q.bookMeeting(MEETING, never).catch(note);
+      down = false;
+      return q.bookMeeting(MEETING, never);
+    },
+  });
+  const log = console.error;
+  console.error = () => {};
+  const res = await t.say('book it', chat);
+  console.error = log;
+  assert.match(said[0], /can't be read right now/);
+  assert.match(said[1], /Call book_meeting once more/);
+  assert.match((res.messages![0] as { content: string }).content, /is booked for Tuesday/);
+  assert.equal(booked.length, 1);
 });
 
 test('long answers are split into pieces Lex accepts and join back unchanged', () => {
