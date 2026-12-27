@@ -194,6 +194,10 @@ test('an answer that only claims a meeting is booked never reaches the visitor',
   // it books after the warning
   replies = [text(claims[0]), { content: [{ toolUse: { toolUseId: 't1', name: 'book_meeting', input: {} } }], stopReason: 'tool_use' }, text(claims[0])];
   assert.equal(await think(q()), claims[0]);
+  // a refusal may name what is booked already
+  const no = 'I can’t book a third one: your two meetings are booked for Tuesday and Friday.';
+  replies = [text(no)];
+  assert.equal(await think(q({ meetings: ['Tuesday 15:00', 'Friday 9:00'] })), no);
   // after a first booking, only the code says what is booked
   requests = [];
   replies = [text(claims[0]), text(claims[0])];

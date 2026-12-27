@@ -141,7 +141,7 @@ export async function bookMeeting(calendar: Calendar, meeting: Meeting, timeZone
   const { start, name, email, topic } = meeting;
   const done = await calendar.book({ id: bookingId(meeting), start: new Date(start).toISOString(), when: sayTimes(start, timeZone), name, email, topic, from, most: PER_EMAIL }, signal);
   if (done === 'taken') throw new NotBooked('Not booked: that time was just taken. Call free_times again and offer another one.');
-  if (done === 'most') throw new NotBooked(`Not booked: one email address can have ${PER_EMAIL} upcoming meetings, and this one has them already. Another one can be booked once one of them is over or cancelled. Offer to pass on a message instead.`);
+  if (done === 'most') throw new NotBooked(`Not booked: one email address can have ${PER_EMAIL} upcoming meetings, and this one has them already. Another one can be booked once one of them is over or cancelled. Offer to pass on a message instead, not to use another address.`);
   return done;
 }
 
