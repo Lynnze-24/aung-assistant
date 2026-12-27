@@ -89,14 +89,15 @@ variable "credits" {
   default = {}
 }
 
-# Hard limits. A call costs about 0.048 US dollars a minute, so 60 calls of 5 minutes is about 14.40 a month at most.
+# Hard limits. A visitor is one IP address, a day is a UTC day. A call costs about 0.048 US dollars a minute, so 200 calls
+# of 5 minutes is about 48 a month at most, and 100 of them about 24 on one day.
 variable "limits" {
   description = "Most calls and chat messages allowed, in total and for one visitor."
   type = object({
     call_minutes      = optional(number, 5)
-    calls_per_day     = optional(number, 10)
-    calls_per_month   = optional(number, 60)
-    calls_per_visitor = optional(number, 3)
+    calls_per_day     = optional(number, 100)
+    calls_per_month   = optional(number, 200)
+    calls_per_visitor = optional(number, 5)
     chats_per_day     = optional(number, 300)
     chats_per_month   = optional(number, 3000)
     chats_per_visitor = optional(number, 40)

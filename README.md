@@ -159,15 +159,16 @@ Nothing here runs around the clock, so without visitors it costs almost nothing.
 
 | | Price | Limit per month | At most |
 |---|---|---|---|
-| Browser calls | about $0.048 a minute | 60 calls, about 5 minutes each | about $14.40 |
+| Browser calls | about $0.048 a minute | 200 calls, about 5 minutes each | about $48 |
 | Chat | $0.00075 a message | 3,000 messages | about $2.25 |
-| AI model | about $0.003 to $0.005 an answer | the limits above | about $12 to $20 |
+| AI model | about $0.003 to $0.005 an answer | the limits above | about $15 to $25 |
 | Builds | first 100 minutes a month free, then about $0.005 a minute | about 10 minutes a deploy | |
 
-The safety stop ([infra/safety.tf](infra/safety.tf)) sets both functions to zero copies, so no chat, call or AI request
-can start. It does that, and sends an email, when a charge would reach the card, when most of the AWS credits are used,
-or shortly before they expire. AWS updates these sums only every 8 to 12 hours, so the limits above are what keeps a
-single day small. The stop stays on until `terraform apply` is run by hand.
+The safety stop ([infra/safety.tf](infra/safety.tf)) sets both functions to zero copies, so no chat, call or AI
+request can start. It does that, and sends an email, when a charge would reach the card, when most of the AWS credits
+are used, or shortly before they expire. AWS updates these sums only every 8 to 12 hours, so the daily limits keep a
+single day below about $30: 100 calls and 300 messages, of which one visitor gets 5 and 40. The stop stays on until
+`terraform apply` is run by hand.
 
 ## Good to know
 
