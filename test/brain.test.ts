@@ -177,8 +177,8 @@ test('a booked meeting is confirmed even when the model fails right after', asyn
 });
 
 test('an answer that only claims a meeting is booked never reaches the visitor', async () => {
-  const claims = ['Thanks! The meeting is booked for tomorrow.', 'You’re booked with Aung.', 'You’re all set for 3:30 PM.', 'I have booked Lily’s meeting.', 'ဗုဒ္ဓဟူးနေ့ ၃၀ ရက် ၅ နာရီ သတ်မှတ်လိုက်ပါသည်။ Google က min@example.com သို့ ဖိတ်ကြားစာ ပေးပို့လျက်ရှိသည်။', 'The Google Meet invitation has been sent to you.', 'I’ll book Lily’s meeting for 3:30 pm.', 'ချိန်းပြီးပါပြီ။', 'တွေ့ဆုံမှုကို စီစဉ်ပေးပြီးပါပြီ။', '打ち合わせを予約しました。', '已为您预约。'];
-  const fine = ['It is not booked yet. Is that right?', 'Shall I book it?', 'Shall I book it, with the invitation sent to a@b.co?', 'Once confirmed, I will book the meeting.', 'You can book a meeting.', 'ဒီအချိန်နဲ့ ချိန်းပေးရမလား။', '予約してもよろしいですか。', '要预约吗？'];
+  const claims = ['Thanks! The meeting is booked for tomorrow.', 'You’re booked with Aung.', 'You’re all set for 3:30 PM.', 'I have booked Lily’s meeting.', 'Your meeting is booked. If you can’t make it, reply to the invitation.', 'ဗုဒ္ဓဟူးနေ့ ၃၀ ရက် ၅ နာရီ သတ်မှတ်လိုက်ပါသည်။ Google က min@example.com သို့ ဖိတ်ကြားစာ ပေးပို့လျက်ရှိသည်။', 'The Google Meet invitation has been sent to you.', 'I’ll book Lily’s meeting for 3:30 pm.', 'ချိန်းပြီးပါပြီ။', 'တွေ့ဆုံမှုကို စီစဉ်ပေးပြီးပါပြီ။', '打ち合わせを予約しました。', '已为您预约。'];
+  const fine = ['It is not booked yet. Is that right?', 'Shall I book it?', 'Shall I book it, with the invitation sent to a@b.co?', 'Once confirmed, I will book the meeting.', 'You can have up to two meetings; once both are booked, you have to wait.', 'You can book a meeting.', 'ဒီအချိန်နဲ့ ချိန်းပေးရမလား။', '予約してもよろしいですか。', '要预约吗？'];
   for (const claim of claims) {
     replies = [text(claim), text('Is that email right?')];
     assert.equal(await think(q()), 'Is that email right?', claim);
