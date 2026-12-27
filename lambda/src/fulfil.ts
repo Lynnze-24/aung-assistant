@@ -2,7 +2,7 @@ import type { LexV2Event, LexV2Result } from 'aws-lambda';
 import { PublishCommand, SNSClient } from '@aws-sdk/client-sns';
 import { bedrockBrain, type Channel, type Lead, type Site, type Think } from './brain';
 import { bookMeeting, checkMeeting, freeTimes, googleCalendar, NotBooked, sayTime, sayTimes, zone, type Calendar, type Meeting } from './meetings';
-import { dynamoStore, takeWithinCaps, type Caps, type Session, type Store } from './store';
+import { dynamoStore, takeWithinCaps, type Booked, type Caps, type Session, type Store } from './store';
 
 /*
  * Lex calls this for every turn of a chat or a call. Lex turns speech into text and back; what to say is
@@ -37,8 +37,6 @@ export type FulfilDeps = {
   calendar: Calendar;
   /** tells Aung about a meeting that was booked */
   notifyMeeting: (meeting: Meeting, from: From) => Promise<void>;
-  /** so nobody can fill the calendar, or have Google email strangers all day */
-  meetingsPerDay: number;
   callCaps: Caps;
   maxCallSeconds: number;
   now?: () => number;
@@ -111,6 +109,7 @@ export function createFulfil(deps: FulfilDeps) {
     }
     if (!text) return listen(SAY.still[site]);
 
+    const made: Booked[] = [];
     let reply: string;
     try {
       reply = await deps.think({
@@ -126,7 +125,7 @@ export function createFulfil(deps: FulfilDeps) {
           session.leads += 1;
         },
         tz: session.tz || zone(attrs.tz),
-        meeting: session.meeting,
+        meetings: session.meetings ?? [],
         freeTimes: (date, tz, signal) => {
           if (tz) session.tz = tz;
           return freeTimes(deps.calendar, date, session.tz || zone(attrs.tz), now(), signal).catch(
@@ -134,29 +133,29 @@ export function createFulfil(deps: FulfilDeps) {
           );
         },
         bookMeeting: async (input, signal) => {
-          if (session.meeting) throw new NotBooked('Not booked: this conversation has already booked a meeting.');
           const tz = session.tz || zone(attrs.tz);
           const meeting = checkMeeting(input, tz, now());
-          if (!(await deps.store.take(`meeting#${new Date(now()).toISOString().slice(0, 10)}`, deps.meetingsPerDay, 3)))
-            throw new NotBooked('Not booked: no more meetings can be booked today. Offer to pass on a message instead.');
           await bookMeeting(deps.calendar, meeting, tz, HOSTS[site], signal).catch(
             orAdvise("The calendar didn't answer, so it is not certain that the meeting is booked. Call book_meeting once more with the same details: the same meeting is never booked twice."),
           );
-          session.meeting = `${sayTimes(meeting.start, tz)}, invitation to ${meeting.email}`;
+          session.meetings = [...(session.meetings ?? []), `${sayTimes(meeting.start, tz)}, invitation to ${meeting.email}`];
           await deps.notifyMeeting(meeting, { site, channel }).catch((e) => console.error('meeting email failed', e instanceof Error ? e.message : e));
-          return `The meeting is booked for ${sayTimes(meeting.start, tz)}. Google is emailing the invitation with the Google Meet link to ${meeting.email}.`;
+          const result = `The meeting is booked for ${sayTimes(meeting.start, tz)}. Google is emailing the invitation with the Google Meet link to ${meeting.email}.`;
+          const { name, email, topic } = meeting;
+          made.push({ input: { start: String((input as Record<string, unknown>).start), name, email, topic }, result });
+          return result;
         },
       });
     } catch (e) {
       console.error('answer failed', e instanceof Error ? `${e.name}: ${e.message}` : e);
       // a message or a booking may have gone out before the failure, so remember it
-      if (session.leads || session.meeting) await deps.store.putSession(event.sessionId, session);
+      if (session.leads || session.meetings) await deps.store.putSession(event.sessionId, session);
       attrs.trouble = '1';
       return listen(SAY.trouble);
     }
 
     delete attrs.trouble;
-    session.turns = [...session.turns, { role: 'user' as const, text }, { role: 'assistant' as const, text: reply }].slice(-MAX_TURNS);
+    session.turns = [...session.turns, { role: 'user' as const, text }, { role: 'assistant' as const, text: reply, ...(made.length && { booked: made }) }].slice(-MAX_TURNS);
     await deps.store.putSession(event.sessionId, session);
     return listen(reply);
   };
@@ -197,7 +196,6 @@ export const handler = (event: LexV2Event) => {
     think: bedrockBrain(env.MODEL_ID, env.BACKUP_MODEL_ID),
     ...emails(env.TOPIC_ARN),
     calendar: googleCalendar(env.CALENDAR_PARAMETER),
-    meetingsPerDay: Number(env.MEETINGS_PER_DAY),
     callCaps: { daily: Number(env.CALLS_PER_DAY), monthly: Number(env.CALLS_PER_MONTH) },
     maxCallSeconds: Number(env.MAX_CALL_SECONDS),
   });

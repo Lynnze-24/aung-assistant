@@ -24,7 +24,6 @@ function setup(over: Partial<FulfilDeps> = {}) {
     notify: async (lead) => void mailed.push(lead),
     calendar,
     notifyMeeting: async (meeting) => void met.push(meeting),
-    meetingsPerDay: 2,
     callCaps: { daily: 2, monthly: 10 },
     maxCallSeconds: 300,
     now: () => clock.now,
@@ -144,20 +143,25 @@ test('when the model fails, the visitor hears so and a message already sent stay
 const MEETING = { start: '2026-12-29T15:00', name: 'Mya', email: 'mya@example.com', topic: 'A website for my shop' };
 const never = new AbortController().signal;
 
-test('a conversation books one meeting, and Aung hears about it', async () => {
+test('a conversation can book several meetings, never the same time twice, and Aung hears about each', async () => {
   const said: string[] = [];
   const t = setup({
     think: async (q) => {
-      await q.bookMeeting({ ...MEETING, start: `2026-12-29T1${7 + said.length}:30` }, never).then((s) => said.push(s), (e: Error) => said.push(e.message));
-      return `${q.meeting}`;
+      const start = ['2026-12-29T17:30', '2026-12-29T18:00', '2026-12-29T18:00'][said.length];
+      await q.bookMeeting({ ...MEETING, start, email: `${said.length}@example.com` }, never).then((s) => said.push(s), (e: Error) => said.push(e.message));
+      return q.meetings.join(' + ');
     },
   });
   await t.say('1', { ...chat, tz: 'Asia/Tokyo' });
-  const second = await t.say('2', { ...chat, tz: 'Asia/Tokyo' });
-  assert.match(said[0], /booked for Tuesday 29 December 2026, 5:30 pm Tokyo time \(3:00 pm Myanmar time\).*mya@example\.com/);
-  assert.match(said[1], /^Not booked: this conversation/);
-  assert.match((second.messages![0] as { content: string }).content, /5:30 pm Tokyo.*mya@example\.com/);
-  assert.deepEqual([t.booked.length, t.met.length, t.booked[0].from], [1, 1, 'astrids.dev']);
+  await t.say('2', { ...chat, tz: 'Asia/Tokyo' });
+  const third = await t.say('3', { ...chat, tz: 'Asia/Tokyo' });
+  assert.match(said[0], /booked for Tuesday 29 December 2026, 5:30 pm Tokyo time \(3:00 pm Myanmar time\).*0@example\.com/);
+  assert.match(said[1], /booked for Tuesday 29 December 2026, 6:00 pm/);
+  assert.match(said[2], /^Not booked: that time was just taken/);
+  assert.match((third.messages![0] as { content: string }).content, /5:30 pm Tokyo.*0@example\.com \+ .*6:00 pm Tokyo.*1@example\.com/);
+  assert.deepEqual([t.booked.length, t.met.length, t.booked[0].from], [2, 2, 'astrids.dev']);
+  // the conversation keeps how each meeting was made, and nothing for the one that was refused
+  assert.deepEqual((await t.store.getSession('s1'))!.turns.map((turn) => turn.booked?.[0].input.email), [undefined, '0@example.com', undefined, '1@example.com', undefined, undefined]);
 });
 
 test('a time zone the visitor names is remembered for the booking', async () => {
@@ -179,19 +183,6 @@ test("the browser's time zone is used when the visitor names none", async () => 
   const t = setup({ think: (q) => q.freeTimes('2026-12-29', '', never) });
   const res = await t.say('1', { ...chat, tz: 'Asia/Tokyo' });
   assert.match((res.messages![0] as { content: string }).content, /Tokyo time: 12:00 am, 10:30 am/);
-});
-
-test('no more meetings than allowed are booked in a day', async () => {
-  const said: string[] = [];
-  const t = setup({
-    think: async (q) => {
-      await q.bookMeeting({ ...MEETING, start: `2026-12-29T1${said.length}:00` }, never).then((s) => said.push(s), (e: Error) => said.push(e.message));
-      return 'done';
-    },
-  });
-  for (const id of ['a', 'b', 'c']) await t.say('1', chat, 'FallbackIntent', id);
-  assert.equal(t.booked.length, 2);
-  assert.match(said[2], /no more meetings can be booked today/);
 });
 
 test('when the calendar is down, the model gets advice instead of the error, and a lost booking can be repeated', async () => {

@@ -32,7 +32,6 @@ const fulfil = createFulfil({
   notify: async (lead) => console.log('   [would email]', JSON.stringify(lead)),
   calendar,
   notifyMeeting: async () => {},
-  meetingsPerDay: 9,
   callCaps: { daily: 9, monthly: 9 },
   maxCallSeconds: 3600,
 });

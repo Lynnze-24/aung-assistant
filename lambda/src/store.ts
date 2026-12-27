@@ -1,7 +1,10 @@
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
-export type Turn = { role: 'user' | 'assistant'; text: string };
+/** What book_meeting was given and what it answered. */
+export type Booked = { input: Record<string, unknown>; result: string };
+/** `booked`: the meetings made for this answer */
+export type Turn = { role: 'user' | 'assistant'; text: string; booked?: Booked[] };
 
 export type Session = {
   turns: Turn[];
@@ -11,8 +14,8 @@ export type Session = {
   leads: number;
   /** the time zone the visitor named, when it is not the browser's */
   tz?: string;
-  /** the meeting booked in this conversation, in words */
-  meeting?: string;
+  /** the meetings booked in this conversation, in words */
+  meetings?: string[];
 };
 
 export type Call = { contactId: string };

@@ -25,7 +25,6 @@ const fulfil = createFulfil({
   notify: async () => {},
   calendar: memoryCalendar().calendar,
   notifyMeeting: async () => {},
-  meetingsPerDay: 99,
   callCaps: { daily: 99, monthly: 99 },
   maxCallSeconds: 300,
 });

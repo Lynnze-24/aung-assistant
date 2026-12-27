@@ -142,7 +142,6 @@ resource "aws_lambda_function" "agent" {
       TOPIC_ARN       = aws_sns_topic.leads.arn
 
       CALENDAR_PARAMETER = local.calendar_parameter
-      MEETINGS_PER_DAY   = var.limits.meetings_per_day
     })
   }
 

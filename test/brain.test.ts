@@ -58,6 +58,7 @@ const q = (over: Partial<Question> = {}): Question => ({
   leads: 0,
   sendLead: async () => {},
   tz: 'Asia/Yangon',
+  meetings: [],
   freeTimes: async () => 'free: 15:00',
   bookMeeting: async () => 'The meeting is booked for Tuesday.',
   ...over,
@@ -176,8 +177,8 @@ test('a booked meeting is confirmed even when the model fails right after', asyn
 });
 
 test('an answer that only claims a meeting is booked never reaches the visitor', async () => {
-  const claims = ['Thanks! The meeting is booked for tomorrow.', 'You’re booked with Aung.', 'ချိန်းပြီးပါပြီ။', '打ち合わせを予約しました。', '已为您预约。'];
-  const fine = ['It is not booked yet. Is that right?', 'Shall I book it?', 'You can book a meeting.', 'ဒီအချိန်နဲ့ ချိန်းပေးရမလား။', '予約してもよろしいですか。', '要预约吗？'];
+  const claims = ['Thanks! The meeting is booked for tomorrow.', 'You’re booked with Aung.', 'You’re all set for 3:30 PM.', 'I have booked Lily’s meeting.', 'ဗုဒ္ဓဟူးနေ့ ၃၀ ရက် ၅ နာရီ သတ်မှတ်လိုက်ပါသည်။ Google က min@example.com သို့ ဖိတ်ကြားစာ ပေးပို့လျက်ရှိသည်။', 'The Google Meet invitation has been sent to you.', 'I’ll book Lily’s meeting for 3:30 pm.', 'ချိန်းပြီးပါပြီ။', 'တွေ့ဆုံမှုကို စီစဉ်ပေးပြီးပါပြီ။', '打ち合わせを予約しました。', '已为您预约。'];
+  const fine = ['It is not booked yet. Is that right?', 'Shall I book it?', 'Shall I book it, with the invitation sent to a@b.co?', 'Once confirmed, I will book the meeting.', 'You can book a meeting.', 'ဒီအချိန်နဲ့ ချိန်းပေးရမလား။', '予約してもよろしいですか。', '要预约吗？'];
   for (const claim of claims) {
     replies = [text(claim), text('Is that email right?')];
     assert.equal(await think(q()), 'Is that email right?', claim);
@@ -190,11 +191,27 @@ test('an answer that only claims a meeting is booked never reaches the visitor',
   // it insists
   replies = [text(claims[0]), text(claims[0])];
   assert.equal(await think(q()), 'It is not booked yet. Shall I book it now?');
-  // it books after the warning, or the meeting was booked earlier
+  // it books after the warning
   replies = [text(claims[0]), { content: [{ toolUse: { toolUseId: 't1', name: 'book_meeting', input: {} } }], stopReason: 'tool_use' }, text(claims[0])];
   assert.equal(await think(q()), claims[0]);
-  replies = [text(claims[0])];
-  assert.equal(await think(q({ meeting: 'Tuesday 15:00' })), claims[0]);
+  // after a first booking, only the code says what is booked
+  requests = [];
+  replies = [text(claims[0]), text(claims[0])];
+  assert.equal(await think(q({ meetings: ['Tuesday 15:00', 'Friday 9:00'] })), 'Booked so far: Tuesday 15:00; Friday 9:00. Nothing else is booked yet.');
+  assert.match(requests[1].body.messages.at(-1).content[0].text, /only this is booked: Tuesday 15:00; Friday 9:00\./);
+  replies = [text(claims[0]), text(claims[0])];
+  assert.match(await think(q({ meetings: ['Tuesday 15:00'], lang: 'my' })), /Tuesday 15:00 ဖြစ်ပါတယ်/);
+});
+
+test('an earlier booking is shown to the model with the tool call that made it', async () => {
+  const input = { start: '2026-12-29T15:00', name: 'Mya', email: 'mya@example.com', topic: 'A shop' };
+  replies = [text('Which day?')];
+  await think(q({ turns: [{ role: 'user', text: 'yes' }, { role: 'assistant', text: 'It is booked.', booked: [{ input, result: 'booked!' }] }] }));
+  const [, call, result, said] = requests[0].body.messages;
+  assert.deepEqual([call.role, call.content[0].toolUse.name, call.content[0].toolUse.input], ['assistant', 'book_meeting', input]);
+  assert.deepEqual([result.role, result.content[0].toolResult.content[0].text], ['user', 'booked!']);
+  assert.equal(result.content[0].toolResult.toolUseId, call.content[0].toolUse.toolUseId);
+  assert.deepEqual([said.role, said.content[0].text], ['assistant', 'It is booked.']);
 });
 
 test('a filtered answer becomes a polite sentence; an empty answer is an error', async () => {
@@ -238,13 +255,13 @@ test('calls get spoken-style instructions and clean speech', async () => {
 
 test('the changing part of the prompt follows the language and channel', () => {
   const now = Date.parse('2026-12-27T13:05:00+06:30');
-  const s = situation({ channel: 'chat', lang: 'my', leads: 1, tz: 'Asia/Yangon' }, now);
+  const s = situation({ channel: 'chat', lang: 'my', leads: 1, tz: 'Asia/Yangon', meetings: [] }, now);
   assert.match(s, /Burmese/);
   assert.match(s, /already been sent/);
   assert.match(s, /In Myanmar it is now Sunday 27 December 2026, 1:05 pm\.\nThe visitor is in the same time zone/);
-  const abroad = situation({ channel: 'call', lang: 'en', leads: 0, tz: 'Asia/Tokyo', meeting: 'Tuesday 15:00' }, now);
+  const abroad = situation({ channel: 'call', lang: 'en', leads: 0, tz: 'Asia/Tokyo', meetings: ['Tuesday 15:00', 'Friday 9:00'] }, now);
   assert.match(abroad, /Asia\/Tokyo, where it is now Sunday 27 December 2026, 3:35 pm/);
-  assert.match(abroad, /already booked in this conversation: Tuesday 15:00/);
-  assert.match(situation({ channel: 'chat', lang: 'en', leads: 0, tz: '' }, now), /ask which city/);
+  assert.match(abroad, /Booked in this conversation so far: Tuesday 15:00; Friday 9:00\. Nothing else is booked/);
+  assert.match(situation({ channel: 'chat', lang: 'en', leads: 0, tz: '', meetings: [] }, now), /ask which city/);
   assert.equal(forSpeech('1. One\n2. Two'), 'One Two');
 });

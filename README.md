@@ -169,7 +169,8 @@ whom or why. Until it is set up, the assistant takes a message instead.
    ```
 
 The hours, the notice and how far ahead visitors can book are at the top of
-[lambda/src/meetings.ts](lambda/src/meetings.ts). At most 10 meetings a day are accepted (`meetings_per_day`).
+[lambda/src/meetings.ts](lambda/src/meetings.ts). The number of meetings is not
+limited: any slot that overlaps nothing in the calendar can be booked.
 
 ### Changes the pipeline refuses
 
