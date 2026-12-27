@@ -12,6 +12,7 @@ export function memoryCalendar(busy: Busy[] = []) {
     async book(b) {
       if (booked.some(({ id }) => id === b.id)) return { meet: 'https://meet.google.com/abc' };
       if ((await calendar.busy(b.start, end(b.start))).length) return 'taken';
+      if (booked.filter(({ email }) => email === b.email).length >= b.most) return 'most';
       booked.push(b);
       return { meet: 'https://meet.google.com/abc' };
     },

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createContext, runInContext } from 'node:vm';
-import { bookMeeting, checkMeeting, freeTimes, NotBooked, sayTimes, zone } from '../lambda/src/meetings';
+import { bookMeeting, checkMeeting, freeTimes, NotBooked, sayTimes, zone, type Calendar } from '../lambda/src/meetings';
 import { memoryCalendar } from './helpers';
 
 /** Sunday 27 December 2026, 13:05 in Myanmar */
@@ -98,8 +98,14 @@ test('time zones come from the browser, so they are checked', () => {
 function googleScript(key = 'secret') {
   const events = new Map<string, any>();
   const sent: any[] = [];
+  const clock = { now: NOW };
   const code = readFileSync(new URL('../calendar/Code.js', import.meta.url), 'utf8').replace("KEY_HASH = ''", `KEY_HASH = '${createHash('sha256').update('secret').digest('hex')}'`);
   const context = createContext({
+    Date: class extends Date {
+      constructor(at: string | number = clock.now) {
+        super(at);
+      }
+    },
     console: { error() {}, log() {} },
     Calendar: {
       Freebusy: {
@@ -112,6 +118,9 @@ function googleScript(key = 'secret') {
           if (!events.has(id)) throw new Error('Not Found');
           return events.get(id);
         },
+        list: (_: string, { privateExtendedProperty, timeMin }: { privateExtendedProperty: string; timeMin: string }) => ({
+          items: [...events.values()].filter((e) => e.status === 'confirmed' && `bookedBy=${e.extendedProperties.private.bookedBy}` === privateExtendedProperty && e.end.dateTime > timeMin),
+        }),
         insert: (event: any, _: string, options: unknown) => {
           if (events.has(event.id)) throw new Error('The requested identifier already exists.');
           const made = { ...event, status: 'confirmed', hangoutLink: 'https://meet.google.com/abc' };
@@ -128,7 +137,14 @@ function googleScript(key = 'secret') {
   });
   runInContext(code, context);
   const ask = (body: object) => JSON.parse((context as any).doPost({ postData: { contents: JSON.stringify({ key, ...body }) } }));
-  return { ask, events, sent };
+  const calendar: Calendar = {
+    busy: async (from, to) => ask({ action: 'busy', from, to }).busy,
+    book: async (b) => {
+      const { error, meet } = ask({ action: 'book', ...b });
+      return error ?? { meet };
+    },
+  };
+  return { ask, events, sent, clock, calendar };
 }
 
 test('the Google script answers nobody without the key', () => {
@@ -138,13 +154,7 @@ test('the Google script answers nobody without the key', () => {
 test('the Google script books a free slot with an invitation and a Meet link, and never twice', async () => {
   const google = googleScript();
   const meeting = checkMeeting(wanted, 'Asia/Yangon', NOW);
-  const calendar = {
-    busy: async (from: string, to: string) => google.ask({ action: 'busy', from, to }).busy,
-    book: async (b: object) => {
-      const { error, meet } = google.ask({ action: 'book', ...b });
-      return error ? (error as 'taken') : { meet };
-    },
-  };
+  const { calendar } = google;
   assert.deepEqual(await bookMeeting(calendar, meeting, 'Asia/Tokyo', 'astrids.dev'), { meet: 'https://meet.google.com/abc' });
   const { event, options } = google.sent[0];
   assert.deepEqual(options, { conferenceDataVersion: 1, sendUpdates: 'all' });
@@ -168,4 +178,23 @@ test('the Google script books a free slot with an invitation and a Meet link, an
   assert.equal(google.sent.length, 2);
   await bookMeeting(calendar, meeting, 'Asia/Tokyo', 'astrids.dev');
   assert.equal(google.sent.length, 2);
+});
+
+test('one email address can have two upcoming meetings, until one is over or deleted', async () => {
+  const google = googleScript();
+  const book = (start: string, email = 'mya@example.com') => bookMeeting(google.calendar, { ...checkMeeting(wanted, 'Asia/Yangon', NOW), start: Date.parse(at(start)), email }, 'Asia/Yangon', 'astrids.dev');
+  await book('2026-12-29T15:00');
+  await book('2026-12-30T15:00');
+  await assert.rejects(book('2026-12-31T15:00'), /^Error: Not booked: one email address can have 2 upcoming meetings/);
+  // asking for the same one again is no new meeting, and somebody else is free to book
+  await book('2026-12-30T15:00');
+  await book('2026-12-31T15:00', 'other@example.com');
+  assert.equal(google.sent.length, 3);
+
+  google.clock.now = Date.parse(at('2026-12-29T15:31'));
+  await book('2027-01-01T15:00');
+  await assert.rejects(book('2027-01-02T15:00'), /upcoming meetings/);
+  google.events.get(google.sent[1].event.id).status = 'cancelled';
+  await book('2027-01-02T15:00');
+  assert.equal(google.sent.length, 5);
 });

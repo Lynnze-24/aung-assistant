@@ -11,6 +11,8 @@ const HOURS = { from: 8, to: 22 };
 const MINUTES = 30;
 const NOTICE_HOURS = 2;
 const DAYS_AHEAD = 30;
+/** Upcoming meetings one email address can have. Once one is over or deleted, the next can be booked. */
+export const PER_EMAIL = 2;
 /** When a day is full, the next free one is looked for this far on. */
 const LOOK_ON_DAYS = 7;
 
@@ -23,13 +25,13 @@ const MINUTE = 60_000;
 const DAY = 1440 * MINUTE;
 
 export type Busy = { start: string; end: string };
-/** `when` is the visitor's time in words, for the invitation. */
-export type Booking = { id: string; start: string; when: string; name: string; email: string; topic: string; from: string };
+/** `when` is the visitor's time in words, for the invitation. `most` is how many upcoming meetings the email address can have. */
+export type Booking = { id: string; start: string; when: string; name: string; email: string; topic: string; from: string; most: number };
 
 export interface Calendar {
   busy(from: string, to: string, signal?: AbortSignal): Promise<Busy[]>;
   /** Books the slot and emails the invitation. The same id is never booked twice. */
-  book(booking: Booking, signal?: AbortSignal): Promise<{ meet: string } | 'taken'>;
+  book(booking: Booking, signal?: AbortSignal): Promise<{ meet: string } | 'taken' | 'most'>;
 }
 
 /** Something the visitor can put right. The text is meant for the AI model. */
@@ -137,8 +139,9 @@ const bookingId = (m: Meeting) => createHash('sha256').update(`${m.start}|${m.em
 
 export async function bookMeeting(calendar: Calendar, meeting: Meeting, timeZone: string, from: string, signal?: AbortSignal) {
   const { start, name, email, topic } = meeting;
-  const done = await calendar.book({ id: bookingId(meeting), start: new Date(start).toISOString(), when: sayTimes(start, timeZone), name, email, topic, from }, signal);
+  const done = await calendar.book({ id: bookingId(meeting), start: new Date(start).toISOString(), when: sayTimes(start, timeZone), name, email, topic, from, most: PER_EMAIL }, signal);
   if (done === 'taken') throw new NotBooked('Not booked: that time was just taken. Call free_times again and offer another one.');
+  if (done === 'most') throw new NotBooked(`Not booked: one email address can have ${PER_EMAIL} upcoming meetings, and this one has them already. Another one can be booked once one of them is over or cancelled. Offer to pass on a message instead.`);
   return done;
 }
 
@@ -171,7 +174,7 @@ export function googleCalendar(parameter: string): Calendar {
     },
     async book(booking, signal) {
       const { meet, error } = await ask({ action: 'book', ...booking }, signal);
-      if (error === 'taken') return 'taken';
+      if (error === 'taken' || error === 'most') return error;
       if (meet === undefined) throw new Error(`the calendar script says: ${error}`);
       return { meet };
     },

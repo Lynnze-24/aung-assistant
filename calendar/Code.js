@@ -29,7 +29,7 @@ function busy(from, to) {
   return calendars.primary.busy || [];
 }
 
-function book({ id, start, when, name, email, topic, from }) {
+function book({ id, start, when, name, email, topic, from, most }) {
   // one booking at a time, so two visitors can't get the same slot
   const lock = LockService.getScriptLock();
   lock.waitLock(5000);
@@ -42,6 +42,7 @@ function book({ id, start, when, name, email, topic, from }) {
 
     const end = new Date(new Date(start).getTime() + MINUTES * 60000).toISOString();
     if (busy(start, end).length) return { error: 'taken' };
+    if (most && upcoming(email) >= most) return { error: 'most' };
 
     // Google titles the invitation in this calendar's time zone, so `when` tells the visitor their own time
     const event = Calendar.Events.insert(
@@ -53,6 +54,8 @@ function book({ id, start, when, name, email, topic, from }) {
         end: { dateTime: end },
         attendees: [{ email, displayName: name }],
         guestsCanInviteOthers: false,
+        // only the assistant's own bookings are counted, not other meetings with the same person
+        extendedProperties: { private: { bookedBy: email } },
         conferenceData: { createRequest: { requestId: id, conferenceSolutionKey: { type: 'hangoutsMeet' } } },
       },
       'primary',
@@ -62,6 +65,11 @@ function book({ id, start, when, name, email, topic, from }) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** How many meetings this email address has booked that are not over yet. Deleted ones don't count. */
+function upcoming(email) {
+  return Calendar.Events.list('primary', { privateExtendedProperty: `bookedBy=${email}`, timeMin: new Date().toISOString(), singleEvents: true }).items.length;
 }
 
 function find(id) {
