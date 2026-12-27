@@ -119,7 +119,7 @@ run "without_a_phone_number" {
   assert {
     condition = (
       !aws_budgets_budget.credits.cost_types[0].include_credit &&
-      aws_budgets_budget.credits.limit_amount == "180" &&
+      aws_budgets_budget.credits.limit_amount == "140" &&
       length(one(aws_budgets_budget.credits.notification).subscriber_sns_topic_arns) == 1 &&
       aws_scheduler_schedule.credits_end.schedule_expression == "at(2027-12-20T00:00:00)"
     )

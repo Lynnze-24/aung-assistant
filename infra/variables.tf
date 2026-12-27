@@ -78,12 +78,13 @@ variable "card_stop_usd" {
   default     = 0.01
 }
 
+# 60 dollars are kept back: AWS reports costs 8 to 12 hours late, and the limits below allow about 30 dollars a day.
 variable "credits" {
   description = "The free AWS credits. Everything is switched off when stop_usd of them is used, or at stop_at (UTC), before they end."
   type = object({
     from     = optional(string, "2026-12-01")
     until    = optional(string, "2027-12-25")
-    stop_usd = optional(number, 180)
+    stop_usd = optional(number, 140)
     stop_at  = optional(string, "2027-12-20T00:00:00")
   })
   default = {}
