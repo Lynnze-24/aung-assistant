@@ -182,7 +182,7 @@ function emails(topicArn: string): Pick<FulfilDeps, 'notify' | 'notifyMeeting'> 
       const when = sayTime(m.start, 'Asia/Yangon');
       await send(
         ascii(`Meeting booked: ${when}, ${who(m.name)}`).slice(0, 99),
-        `When: ${when} Myanmar time, 30 minutes\nName: ${m.name}\nEmail: ${m.email}\nFrom: ${where(from)}\n\n${m.topic}\n\nThe meeting and its Google Meet link are in your Google Calendar. To cancel, delete it there: Google then tells the visitor.`,
+        `When: ${when} Myanmar time, 30 minutes\nName: ${m.name}\nEmail: ${m.email}\nFrom: ${where(from)}\n\n${m.topic}\n\nThe meeting and its Google Meet link are in your Google Calendar. To cancel, delete it there and choose Send, so that Google tells the visitor.`,
       );
     },
   };
